@@ -764,8 +764,13 @@
             if (b.status === 'COMPLETED') completedCount++;
             if (b.status === 'APPROVED' || b.status === 'IN_PROGRESS') approvedCount++;
 
+            const bDateObj = new Date(bDate + 'T00:00:00');
+            const dOfWeek = (bDateObj.getDay() + 6) % 7;
+            const isSunday = dOfWeek === 6;
+            const isSaturday = dOfWeek === 5;
+
             const sTime = b.start_time ? b.start_time.slice(0, 5) : '08:00';
-            const eTime = b.end_time ? b.end_time.slice(0, 5) : '17:00';
+            const eTime = b.end_time ? b.end_time.slice(0, 5) : (isSaturday ? '12:00' : '17:00');
             const [sh, sm] = sTime.split(':').map(Number);
             const [eh, em] = eTime.split(':').map(Number);
             const startH = sh + sm / 60;
@@ -774,13 +779,8 @@
 
             // Determine if task falls outside standard working hours:
             // - Sunday: 100% out of hours (OT Chủ Nhật)
-            // - Saturday: Standard is 08:00 - 12:00 (max 4h). Afternoon or >4h is out of hours
+            // - Saturday: Standard is morning 08:00 - 12:00 (grace until 12:30 / <= 4.5h, matching weekday 17:30 grace)
             // - Weekday: >8h or after 17:30 is overtime
-            const bDateObj = new Date(bDate + 'T00:00:00');
-            const dOfWeek = (bDateObj.getDay() + 6) % 7;
-            const isSunday = dOfWeek === 6;
-            const isSaturday = dOfWeek === 5;
-
             let taskOtHours = 0;
             let taskIsOutOfHours = false;
 
@@ -791,10 +791,10 @@
               if (startH >= 12) {
                 taskIsOutOfHours = true;
                 taskOtHours = hrs;
-              } else if (endH > 12) {
+              } else if (endH > 12.5) {
                 taskIsOutOfHours = true;
                 taskOtHours = endH - 12;
-              } else if (hrs > 4) {
+              } else if (hrs > 4.5) {
                 taskIsOutOfHours = true;
                 taskOtHours = hrs - 4;
               }
@@ -841,7 +841,7 @@
         // Display Out-of-hours badge if there are tasks on Sunday, Saturday afternoon or OT
         if (statOtEl) {
           if (totalOtHours > 0 || outOfHoursTaskCount > 0) {
-            statOtEl.textContent = `⚡ Gồm +${totalOtHours.toFixed(1)}h ngoài giờ (T7, CN, OT)`;
+            statOtEl.textContent = `⚡ Gồm +${totalOtHours.toFixed(1)}h ngoài giờ (Chiều T7, CN, OT)`;
             statOtEl.classList.remove('hidden');
           } else {
             statOtEl.classList.add('hidden');

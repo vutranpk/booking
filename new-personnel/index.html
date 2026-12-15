@@ -8,24 +8,22 @@
   <link rel="preload" href="fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/barlow-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/tokens.css?v=3.7">
-  <link rel="stylesheet" href="css/app.css?v=3.7">
-  <link rel="stylesheet" href="css/poster.css?v=3.7">
+  <link rel="stylesheet" href="css/tokens.css?v=3.13">
+  <link rel="stylesheet" href="css/app.css?v=3.13">
+  <link rel="stylesheet" href="css/poster.css?v=3.13">
+</head>
 <body>
-  <!-- Minimal Transparent Back Header -->
-  <header style="padding: 14px 20px 4px; display: flex; align-items: center; position: sticky; top: 0; z-index: 99999; pointer-events: none; font-family: var(--font, 'Barlow', system-ui, sans-serif);">
-    <a href="../index.html" onclick="var st=document.getElementById('studio'); if (st && !st.hidden) { event.preventDefault(); var b=document.getElementById('back-to-gate'); if (b) b.click(); }" style="pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px; color: rgba(255, 255, 255, 0.85); text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.18s ease;" onmouseover="this.style.opacity='1'; this.style.color='#ffffff';" onmouseout="this.style.opacity='0.85'; this.style.color='rgba(255, 255, 255, 0.85)';">
-      <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-      <span>Quay lại</span>
-    </a>
-  </header>
-
   <a class="skip-link" href="#main-target">Bỏ qua tới nội dung chính</a>
 
   <!-- ============ Màn 1: Chọn công ty ============ -->
   <main id="gate" class="gate" aria-labelledby="gate-title">
     <div class="gate__intro" id="main-target" tabindex="-1">
-      <p class="wordmark"><span class="wordmark__mark" aria-hidden="true"></span>Welcome Studio</p>
+      <div class="gate__nav">
+        <p class="wordmark"><span class="wordmark__mark" aria-hidden="true"></span>Welcome Studio</p>
+        <a href="../index.html" class="btn btn--ghost-dark gate__back" title="Quay lại K-Workspace">
+          <i data-lucide="arrow-left" class="icon" aria-hidden="true"></i><span>Quay lại</span>
+        </a>
+      </div>
 
       <h1 id="gate-title" class="gate__title">Chào đón<br>người mới<span class="gate__title-dot">.</span></h1>
       <p class="gate__lede">Chọn công ty để mở mẫu thông báo nhân sự mới với đúng logo, nền và màu thương hiệu. Nhập thông tin, xem trước và tải file A4 để in hoặc gửi.</p>
@@ -149,6 +147,9 @@
   <!-- ============ Màn 2: Studio ============ -->
   <div id="studio" class="studio" hidden>
     <header class="topbar">
+      <a href="../index.html" class="btn btn--ghost-dark btn--icon" title="Về K-Workspace" aria-label="Về K-Workspace">
+        <i data-lucide="home" class="icon" aria-hidden="true"></i>
+      </a>
       <button type="button" class="btn btn--ghost-dark" id="back-to-gate">
         <i data-lucide="arrow-left" class="icon" aria-hidden="true"></i><span>Đổi công ty</span>
       </button>
@@ -246,9 +247,9 @@
               <input class="input" id="f-start" name="start" type="date" required>
             </div>
           </div>
-          <div class="field">
+          <div class="field" hidden>
             <label class="field__label" for="f-manager">Quản lý trực tiếp</label>
-            <input class="input" id="f-manager" name="manager" type="text" maxlength="60" placeholder="Tổng Giám đốc / President">
+            <input class="input" id="f-manager" name="manager" type="text" maxlength="60" value="Tổng Giám Đốc / President" readonly tabindex="-1">
           </div>
         </fieldset>
 
@@ -408,6 +409,6 @@
   <script src="vendor/html-to-image.js"></script>
   <script src="vendor/gsap.min.js"></script>
   <script src="js/config.js?v=3.0"></script>
-  <script type="module" src="js/app.js?v=3.6"></script>
+  <script type="module" src="js/app.js?v=3.13"></script>
 </body>
 </html>

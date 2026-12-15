@@ -16,7 +16,8 @@ const BookingData = {
     { key: 'view_users', label: 'Xem danh sách người dùng', group: 'Quản Trị Người Dùng', desc: 'Xem danh sách tài khoản thành viên' },
     { key: 'manage_users', label: 'Thêm & Sửa người dùng', group: 'Quản Trị Người Dùng', desc: 'Thêm mới hoặc sửa thông tin user' },
     { key: 'manage_permissions', label: 'Phân quyền chi tiết', group: 'Quản Trị Người Dùng', desc: 'Tùy biến checkbox ma trận quyền' },
-    { key: 'debug_role_switcher', label: 'Debug phân quyền vai trò', group: 'Quản Trị Người Dùng', desc: 'Bật bong bóng chuyển đổi nhanh các vai trò để kiểm thử phân quyền giao diện' }
+    { key: 'debug_role_switcher', label: 'Debug phân quyền vai trò', group: 'Quản Trị Người Dùng', desc: 'Bật bong bóng chuyển đổi nhanh các vai trò để kiểm thử phân quyền giao diện' },
+    { key: 'access_events', label: 'Truy cập Sự kiện & Gọi mời', group: 'Sự kiện & Khách mời', desc: 'Xem danh sách sự kiện, gọi điện mời khách và xem thống kê' }
   ],
 
   // 3-Tier Default Role Permissions Presets + Technician
@@ -32,7 +33,7 @@ const BookingData = {
       'view_schedule', 'drag_reschedule', 'create_booking', 'self_checkin', 'cancel_own_booking',
       'edit_booking', 'view_approval_queue', 'approve_booking', 'reject_booking',
       'view_technicians', 'manage_technicians', 'view_users', 'manage_users', 'manage_permissions',
-      'debug_role_switcher'
+      'debug_role_switcher', 'access_events'
     ]
   },
 
@@ -924,19 +925,13 @@ const BookingData = {
   },
 
   startBackgroundSyncPolling() {
-    // 1. Tự động đồng bộ ngay khi người dùng chuyển lại tab hoặc mở khóa màn hình điện thoại
+    // Chỉ đồng bộ khi vừa mở trang, có thao tác thực sự, có sự kiện Realtime WebSocket, hoặc vừa có mạng lại
     if (typeof document !== 'undefined' && !this._visibilityListenerAttached) {
       this._visibilityListenerAttached = true;
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          this.syncWithSupabase({ silent: true });
-          if (!this.supabaseRealtimeChannel) {
-            this.setupRealtimeListener();
-          }
+        if (document.visibilityState === 'visible' && !this.supabaseRealtimeChannel) {
+          this.setupRealtimeListener();
         }
-      });
-      window.addEventListener('focus', () => {
-        this.syncWithSupabase({ silent: true });
       });
       window.addEventListener('online', () => {
         this.syncWithSupabase({ silent: true });
@@ -948,14 +943,9 @@ const BookingData = {
         }
       });
     }
-
-    // 2. Nhịp tim định kỳ 10 giây/lần khi tab đang hiển thị
-    if (!this._pollingIntervalTimer) {
-      this._pollingIntervalTimer = setInterval(() => {
-        if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-          this.syncWithSupabase({ silent: true });
-        }
-      }, 10000);
+    if (this._pollingIntervalTimer) {
+      clearInterval(this._pollingIntervalTimer);
+      this._pollingIntervalTimer = null;
     }
   },
 
@@ -978,6 +968,23 @@ const BookingData = {
   formatDayCount(val) {
     const rounded = Math.round((Number(val) || 0) * 10) / 10;
     return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  },
+
+  /**
+   * Tính số giờ làm việc thực tế trong ngày (trừ giờ nghỉ trưa 12:00 - 13:00 nếu ca làm vắt qua).
+   * Ví dụ: 08:00 - 17:00 (9h đồng hồ) trừ 1h nghỉ trưa = 8.0h công chuẩn (0h OT).
+   */
+  calcWorkHours(startTime = '08:00', endTime = '17:00') {
+    const parseMin = (t, fallback) => {
+      const clean = String(t || fallback).slice(0, 5);
+      const [h, m] = clean.split(':').map(Number);
+      return (isNaN(h) ? 8 : h) * 60 + (isNaN(m) ? 0 : m);
+    };
+    const sMin = parseMin(startTime, '08:00');
+    const eMin = parseMin(endTime, '17:00');
+    if (eMin <= sMin) return 0;
+    const lunchOverlap = Math.max(0, Math.min(eMin, 13 * 60) - Math.max(sMin, 12 * 60));
+    return Math.max(0, (eMin - sMin - lunchOverlap) / 60);
   },
 
   /**
@@ -1345,17 +1352,11 @@ const BookingData = {
       booking.notes = booking.notes ? `${booking.notes}\n• [Nghiệm thu hoàn tất]: ${actualNotes.trim()}` : `• [Nghiệm thu hoàn tất]: ${actualNotes.trim()}`;
     }
 
-    // Tự động kiểm tra thời lượng thực tế và tính giờ tăng ca OT (>8h)
+    // Tự động kiểm tra thời lượng thực tế (đã trừ nghỉ trưa 12:00-13:00)
     const sTime = (booking.start_time || '08:00').slice(0, 5);
-    const [sh, sm] = sTime.split(':').map(Number);
-    const [eh, em] = nowTime.split(':').map(Number);
-    const actualHrs = Math.max(0, (eh + em / 60) - (sh + sm / 60));
-    if (actualHrs > 8) {
-      const otHours = (actualHrs - 8).toFixed(1);
-      const otTag = `[TĂNG CA / OT THỰC TẾ: +${otHours}h]`;
-      if (!booking.notes || !booking.notes.includes('TĂNG CA / OT')) {
-        booking.notes = booking.notes ? `${booking.notes}\n• ${otTag}` : otTag;
-      }
+    const actualHrs = this.calcWorkHours(sTime, nowTime);
+    if (actualHrs <= 8 && booking.notes) {
+      booking.notes = booking.notes.replace(/\n?•?\s*\[TĂNG CA \/ OT THỰC TẾ:[^\]]*\]/g, '').trim();
     }
 
     this.save();
@@ -2467,21 +2468,22 @@ const BookingData = {
     if (!session?.user?.id || session.user.id !== authUser.id || session.user.email?.toLowerCase() !== email) {
       return { success: false, message: 'Phiên đăng nhập Supabase không hợp lệ.' };
     }
-    const { data: profile, error } = await client.from('users').select('email,full_name,role,department,phone,avatar,referrer_email,permissions,created_at,updated_at').eq('email', email).maybeSingle();
+    const { data: profile, error } = await client.from('users').select('email,full_name,role,department,phone,avatar,referrer_email,permissions,created_at,updated_at').ilike('email', email).maybeSingle();
     if (error) return { success: false, message: 'Không đọc được hồ sơ tài khoản.' };
+    const googleAvatar = authUser?.user_metadata?.avatar_url || authUser?.user_metadata?.picture || '';
     if (!profile) {
       const { data: technician, error: technicianError } = await client.from('technicians')
         .select('tech_id,name,email,skills,phone,avatar,is_active,created_at')
         .ilike('email', email).maybeSingle();
       if (technicianError || !technician || technician.is_active === false) {
-        return { success: false, message: 'Tài khoản chưa được cấp quyền trong hệ thống.' };
+        return { success: false, message: `Tài khoản Google "${email}" chưa được cấp quyền truy cập hệ thống.` };
       }
       this.currentUser = {
         tech_id: technician.tech_id,
         email,
         full_name: this.cleanUserName(technician.name || email),
         role: 'technician', auth_role: 'technician', role_label: this.getRoleLabel('technician'),
-        avatar: technician.avatar || '', phone: technician.phone || '', skills: technician.skills || [],
+        avatar: technician.avatar || googleAvatar, phone: technician.phone || '', skills: technician.skills || [],
         department: 'Đội Ngũ Kỹ Thuật Hiện Trường', is_technician: true,
         permissions: [...(this.ROLE_PERMISSIONS.technician || ['view_schedule', 'create_booking', 'self_checkin', 'cancel_own_booking', 'edit_booking'])],
         auth_verified: true
@@ -2502,7 +2504,7 @@ const BookingData = {
 
     this.currentUser = {
       email, full_name: this.cleanUserName(profile.full_name || email), role, auth_role: role,
-      role_label: this.getRoleLabel(role), avatar: profile.avatar || '', phone: profile.phone || '',
+      role_label: this.getRoleLabel(role), avatar: profile.avatar || googleAvatar, phone: profile.phone || '',
       department: profile.department || '', referrer_email: profile.referrer_email || '',
       permissions: finalUserPerms,
       auth_verified: true
@@ -2526,6 +2528,24 @@ const BookingData = {
     const result = await this.establishAuthenticatedUser(data.user);
     if (!result.success) await client.auth.signOut();
     return result;
+  },
+
+  async signInWithGoogleOAuth(redirectUrl, opts = {}) {
+    const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
+    if (!client?.auth) return { error: { message: 'Dịch vụ xác thực hiện không khả dụng.' } };
+    localStorage.removeItem('k_workspace_logged_out');
+    const targetUrl = redirectUrl || new URL('login.html', window.location.href).href;
+    const queryParams = { prompt: opts?.prompt || 'select_account' };
+    if (opts?.loginHint) {
+      queryParams.login_hint = String(opts.loginHint).trim();
+    }
+    return client.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: targetUrl,
+        queryParams
+      }
+    });
   },
 
   async loginWithGoogle(email) {

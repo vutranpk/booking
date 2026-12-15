@@ -16,6 +16,17 @@ export function applyBrand(company) {
   root.setProperty('--brand-accent', company.accent);
   root.setProperty('--brand-primary-text', primaryText);
   root.setProperty('--brand-accent-strong', accentStrong);
+
+  const fontFamily = company.font || (company.id === 'pscorp' ? 'SVN-KG Ten Thousand Reasons' : '');
+  if (fontFamily) {
+    root.setProperty('--poster-font', `"${fontFamily}", var(--font)`);
+    root.setProperty('--poster-display', `"${fontFamily}", var(--font-display)`);
+    document.documentElement.dataset.customFont = 'true';
+  } else {
+    root.removeProperty('--poster-font');
+    root.removeProperty('--poster-display');
+    delete document.documentElement.dataset.customFont;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -93,8 +104,8 @@ export function renderPoster(state, company) {
   // Dòng 7: Email
   if ($('p-email')) $('p-email').innerHTML = state.email ? escapeHtml(state.email) : ph('email@congty.vn');
 
-  // Dòng 8: Quản lý trực tiếp
-  if ($('p-manager')) $('p-manager').innerHTML = state.manager ? escapeHtml(state.manager) : ph('Tổng Giám Đốc / President');
+  // Dòng 8: Quản lý trực tiếp (cố định)
+  if ($('p-manager')) $('p-manager').textContent = 'Tổng Giám Đốc / President';
 
   // Khối Welcome phía dưới
   if ($('p-salute')) $('p-salute').innerHTML = saluteHtml;

@@ -31,6 +31,18 @@ const App = {
     // Initialize Custom Role Dropdown
     this.initRoleDropdown();
 
+    // Initialize Events Data (before BookingUI so initial #events render has local records ready)
+    if (window.EventsData && typeof window.EventsData.init === 'function') {
+      window.EventsData.init();
+      if (window.EventsData._syncPromise && typeof window.EventsData._syncPromise.then === 'function') {
+        window.EventsData._syncPromise.then(() => {
+          if (String(window.BookingUI?.activeTab || '').startsWith('event-') && window.EventsUI) {
+            EventsUI.render(window.BookingUI.activeTab);
+          }
+        });
+      }
+    }
+
     // Initialize Booking UI
     if (window.BookingUI) BookingUI.init();
 
@@ -46,7 +58,9 @@ const App = {
 
     if (!isAuth) {
       if (!isLoginPage) {
-        window.location.replace('login.html');
+        const params = new URLSearchParams(window.location.search || '');
+        const loginHint = params.get('login_hint');
+        window.location.replace(loginHint ? `login.html?login_hint=${encodeURIComponent(loginHint)}` : 'login.html');
       }
       return;
     }
@@ -93,16 +107,13 @@ const App = {
           const googleEmail = session.user.email;
           const result = await BookingData.loginWithGoogle(googleEmail);
           if (!result.success) {
-            // Chỉ sign out nếu đây là luồng OAuth callback đang cố đăng nhập thất bại
-            if (hasAuthParams) {
-              await client.auth.signOut();
-              const gateErrBox = document.getElementById('gatekeeper-error-box');
-              const gateErrMsg = document.getElementById('gatekeeper-error-msg');
-              if (gateErrBox && gateErrMsg) {
-                gateErrMsg.textContent = result.message;
-                gateErrBox.classList.remove('hidden');
-              }
-              if (window.Toast) Toast.show(result.message, 'error', 'Từ Chối Truy Cập');
+            await client.auth.signOut();
+            BookingData.currentUser = null;
+            localStorage.removeItem('k_workspace_session');
+            localStorage.removeItem('kcoffee_current_email');
+            localStorage.removeItem('kcoffee_current_role');
+            if (hasAuthParams && window.Toast) {
+              Toast.show(result.message, 'error', 'Từ Chối Truy Cập');
             }
           } else {
             if (window.history && window.history.replaceState) {
@@ -580,6 +591,11 @@ const App = {
       'signature-picker-modal',
       'email-test-modal',
       'tool-preview-modal',
+      'event-call-modal',
+      'event-form-modal',
+      'guest-form-modal',
+      'event-pick-guests-modal',
+      'guest-import-modal',
       'pwa-install-guide-modal',
       'mobile-drawer-backdrop'
     ];
@@ -599,6 +615,14 @@ const App = {
     if (isVisible('pwa-install-guide-modal')) {
       if (window.PWANotificationManager) PWANotificationManager.closeInstallGuideModal();
       return true;
+    }
+    if (window.EventsUI) {
+      for (const evModalId of ['event-call-modal', 'event-form-modal', 'guest-form-modal', 'event-pick-guests-modal', 'guest-import-modal']) {
+        if (isVisible(evModalId)) {
+          EventsUI.closeModal(evModalId);
+          return true;
+        }
+      }
     }
     if (isVisible('email-test-modal') && window.BookingUI) {
       BookingUI.closeSendTestModal();

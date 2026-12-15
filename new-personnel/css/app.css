@@ -110,6 +110,13 @@ h1, h2, h3, p { margin: 0; }
   padding: var(--space-7) clamp(var(--space-5), 6vw, 96px);
   max-width: 760px; outline: none;
 }
+.gate__nav {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-3); flex-wrap: wrap;
+}
+.gate__back {
+  text-decoration: none;
+}
 .wordmark {
   display: inline-flex; align-items: center; gap: var(--space-3);
   font-family: var(--font-display); font-weight: 600; font-size: 1.0625rem;

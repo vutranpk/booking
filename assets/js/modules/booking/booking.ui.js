@@ -12,7 +12,8 @@ const Lucide = {
   arrowRight: `<svg class="w-3.5 h-3.5 flex-shrink-0 inline-block" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>`,
   tool: `<svg class="w-3.5 h-3.5 flex-shrink-0 inline-block" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`,
   shield: `<svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
-  pencil: `<svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`
+  pencil: `<svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`,
+  chevronRight: `<svg class="w-4 h-4 text-slate-300 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>`
 };
 window.Lucide = Lucide;
 
@@ -20,6 +21,46 @@ window.Lucide = Lucide;
 const BookingUI = {
   icons: Lucide,
   activeTab: 'overview', // 'overview' | 'timeline' | 'approval' | 'my-bookings' | 'technicians' | 'users'
+
+  // Single Source of Truth: Unified dot + text status indicator (Design System)
+  renderStatusDot(b, isOverdue = false) {
+    const isOff = /off|nghỉ|leave/i.test(b?.title || '') || /off|nghỉ|leave/i.test(b?.notes || '') || b?.type === 'OFF';
+    let dotCls = 'bg-amber-500';
+    let textCls = 'text-amber-700';
+    let label = 'Chờ duyệt';
+
+    if (isOff) {
+      dotCls = 'bg-slate-400';
+      textCls = 'text-slate-600';
+      label = 'Nghỉ (OFF)';
+    } else if (isOverdue) {
+      dotCls = 'bg-rose-500 animate-ping';
+      textCls = 'text-rose-600';
+      label = 'Cần hoàn thành';
+    } else if (b?.status === 'IN_PROGRESS') {
+      dotCls = 'bg-emerald-500 animate-pulse';
+      textCls = 'text-emerald-700';
+      label = 'Đang làm';
+    } else if (b?.status === 'COMPLETED') {
+      dotCls = 'bg-sky-500';
+      textCls = 'text-sky-700';
+      label = 'Hoàn thành';
+    } else if (b?.status === 'APPROVED') {
+      dotCls = 'bg-emerald-500';
+      textCls = 'text-emerald-700';
+      label = 'Đã duyệt';
+    } else if (b?.status === 'REJECTED') {
+      dotCls = 'bg-rose-500';
+      textCls = 'text-rose-600';
+      label = 'Từ chối';
+    } else if (b?.status === 'CANCELLED') {
+      dotCls = 'bg-slate-300';
+      textCls = 'text-slate-500';
+      label = 'Đã hủy';
+    }
+
+    return `<span class="inline-flex items-center gap-1.5 text-[11.5px] font-medium whitespace-nowrap ${textCls}"><span class="w-1.5 h-1.5 rounded-full ${dotCls} shrink-0"></span><span>${label}</span></span>`;
+  },
 
   // Helper: Render User Avatar or Initials Badge consistently across all tabs
   getUserAvatarHtml(email, name = '', size = 'w-6 h-6', textSize = 'text-[9px]') {
@@ -80,11 +121,24 @@ const BookingUI = {
   selectedSkill: 'all',
   searchQuery: '',
   myBookingsFilter: 'ALL', // 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'APPROVED' | 'OVERDUE' | 'COMPLETED'
+  myBookingsSearch: '',
 
   setMyBookingsFilter(newFilter) {
     this.myBookingsFilter = newFilter;
     if (this.pagination.myBookings) this.pagination.myBookings.page = 1;
     this.renderMyBookings();
+  },
+
+  setMyBookingsSearch(query) {
+    this.myBookingsSearch = (query || '').trim();
+    if (this.pagination.myBookings) this.pagination.myBookings.page = 1;
+    this.renderMyBookings();
+  },
+
+  setTechSearch(query) {
+    this.techSearchQuery = (query || '').trim();
+    if (this.pagination.technicians) this.pagination.technicians.page = 1;
+    this.renderTechnicians();
   },
 
   // Unified Pagination State for All List-based Pages (20 items / page)
@@ -136,7 +190,7 @@ const BookingUI = {
       const isActive = p === currentPage;
       return `
         <button type="button" onclick="BookingUI.setPage('${moduleName}', ${p})"
-                class="min-w-[34px] h-8 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                class="min-w-[34px] h-8 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-slate-900 text-white shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -152,7 +206,7 @@ const BookingUI = {
     return `
       <div class="px-4 py-3 bg-white border-t border-slate-100 rounded-b-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
         <div class="text-slate-500 font-medium text-center sm:text-left">
-          Hiển thị <strong class="text-slate-800 font-condensed font-bold">${startIdx}–${endIdx}</strong> trên tổng số <strong class="text-slate-800 font-condensed font-bold">${totalItems}</strong> bản ghi
+          Hiển thị <strong class="text-slate-800 font-mono font-bold">${startIdx}–${endIdx}</strong> trên tổng số <strong class="text-slate-800 font-mono font-bold">${totalItems}</strong> bản ghi
         </div>
         <div class="flex items-center gap-1.5 flex-wrap justify-center">
           <button type="button"
@@ -183,6 +237,7 @@ const BookingUI = {
     this.initCalendarPicker();
     this.initCustomTechDropdown();
     this.initCustomDatePicker();
+    this.restoreSidebarCollapse();
     this.consumeUrlIntent();
     // Render initial active tab (default 'overview' or requested ?tab / #hash) immediately on first load
     this.switchTab(this.activeTab || 'overview', { skipHistory: true });
@@ -195,13 +250,13 @@ const BookingUI = {
   consumeUrlIntent() {
     try {
       const url = new URL(window.location.href);
-      const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'email-settings'];
+      const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'email-settings', 'events', 'event-overview', 'event-calls', 'event-invite', 'event-list', 'event-guests'];
       const tabParam = url.searchParams.get('tab');
       const hashTab = (url.hash || '').replace(/^#/, '');
       if (tabParam && validTabs.includes(tabParam)) {
-        this.activeTab = tabParam;
+        this.activeTab = (tabParam === 'events' || tabParam === 'event-overview') ? 'event-list' : tabParam;
       } else if (hashTab && validTabs.includes(hashTab)) {
-        this.activeTab = hashTab;
+        this.activeTab = (hashTab === 'events' || hashTab === 'event-overview') ? 'event-list' : hashTab;
       }
 
       const bookingParam = url.searchParams.get('booking');
@@ -356,7 +411,10 @@ const BookingUI = {
     }
     if (startTimeField) {
       startTimeField.addEventListener('input', () => {
-        this._modalTimeEditedManually = true;
+        const isEditOff = /off|nghỉ|leave/i.test(b.title || '') || /off|nghỉ|leave/i.test(b.notes || '') || b.type === 'OFF';
+      this.setBookingTypeQuick(isEditOff ? 'off' : 'work', true);
+
+      this._modalTimeEditedManually = true;
         this.refreshModalDurationDisplay();
       });
       startTimeField.addEventListener('change', () => {
@@ -375,7 +433,10 @@ const BookingUI = {
     }
     if (endTimeField) {
       endTimeField.addEventListener('input', () => {
-        this._modalTimeEditedManually = true;
+        const isEditOff = /off|nghỉ|leave/i.test(b.title || '') || /off|nghỉ|leave/i.test(b.notes || '') || b.type === 'OFF';
+      this.setBookingTypeQuick(isEditOff ? 'off' : 'work', true);
+
+      this._modalTimeEditedManually = true;
         this.refreshModalDurationDisplay();
       });
       endTimeField.addEventListener('change', () => {
@@ -468,12 +529,14 @@ const BookingUI = {
     const tabTechnicians = document.getElementById('sidebar-tab-technicians');
     const tabUsers = document.getElementById('sidebar-tab-users');
     const tabEmailSettings = document.getElementById('sidebar-tab-email-settings');
+    const groupEvents = document.getElementById('sidebar-group-events');
 
     const mobileTimeline = document.getElementById('mobile-tab-timeline');
     const mobileApproval = document.getElementById('mobile-tab-approval');
     const mobileTechnicians = document.getElementById('mobile-tab-technicians');
     const mobileUsers = document.getElementById('mobile-tab-users');
     const mobileEmailSettings = document.getElementById('mobile-tab-email-settings');
+    const mobileGroupEvents = document.getElementById('mobile-group-events');
 
     const userRole = (BookingData.currentUser?.role || '').toLowerCase();
     const isAdmin = userRole === 'admin';
@@ -485,8 +548,12 @@ const BookingUI = {
     // 1. Sidebar & Mobile Tabs Visibility
     setElemVisible(tabTimeline, canViewSchedule);
     setElemVisible(mobileTimeline, canViewSchedule);
+    const activeTabStr = String(this.activeTab || '');
+    const isCustomBottomCtx = activeTabStr.startsWith('event-') || activeTabStr === 'users' || activeTabStr === 'email-settings';
     const mobileBottomTimeline = document.getElementById('mobile-bottom-tab-timeline');
-    if (mobileBottomTimeline) mobileBottomTimeline.classList.toggle('hidden', !canViewSchedule);
+    if (mobileBottomTimeline && !isCustomBottomCtx) {
+      mobileBottomTimeline.classList.toggle('hidden', !canViewSchedule);
+    }
 
     setElemVisible(tabMyBookings, true);
 
@@ -520,6 +587,15 @@ const BookingUI = {
     setElemVisible(tabEmailSettings, canViewExtensions);
     setElemVisible(mobileEmailSettings, canViewExtensions);
 
+    const canAccessEvents = BookingData.isSuperAdmin() || BookingData.hasPermission('access_events');
+    const isEventAdmin = BookingData.isSuperAdmin();
+    if (groupEvents) groupEvents.classList.toggle('hidden', !canAccessEvents);
+    if (mobileGroupEvents) mobileGroupEvents.classList.toggle('hidden', !canAccessEvents);
+    const tabEventGuests = document.getElementById('sidebar-tab-event-guests');
+    const mobileEventGuests = document.getElementById('mobile-tab-event-guests');
+    setElemVisible(tabEventGuests, isEventAdmin);
+    setElemVisible(mobileEventGuests, isEventAdmin);
+
     const sideSettings = document.getElementById('sidebar-settings-group');
     const mobileSettings = document.getElementById('mobile-settings-group');
     const canSeeSettings = isAdmin && (canViewUsers || canManageUsers || BookingData.hasPermission('manage_permissions'));
@@ -536,9 +612,6 @@ const BookingUI = {
       btnQuickNew.classList.toggle('lg:inline-flex', canCreateBooking);
     }
 
-    const sidebarQuickCard = document.getElementById('sidebar-quick-booking-card');
-    if (sidebarQuickCard) sidebarQuickCard.classList.toggle('hidden', !canCreateBooking);
-
     const btnOverviewNew = document.getElementById('btn-overview-new-booking');
     if (btnOverviewNew) btnOverviewNew.classList.toggle('hidden', !canCreateBooking);
 
@@ -546,7 +619,9 @@ const BookingUI = {
     if (btnMyBookingsNew) btnMyBookingsNew.classList.toggle('hidden', !canCreateBooking);
 
     const mobileBookingAction = document.getElementById('mobile-bottom-booking-action');
-    if (mobileBookingAction) mobileBookingAction.classList.toggle('hidden', !canCreateBooking);
+    if (mobileBookingAction && !isCustomBottomCtx) {
+      mobileBookingAction.classList.toggle('hidden', !canCreateBooking);
+    }
 
     const myReportBtn = document.getElementById('btn-my-bookings-report');
     if (myReportBtn) {
@@ -558,7 +633,10 @@ const BookingUI = {
     if (btnOpenTech) btnOpenTech.classList.toggle('hidden', !canManageTechs);
 
     const btnOpenUser = document.getElementById('btn-open-user-modal');
-    if (btnOpenUser) btnOpenUser.classList.toggle('hidden', !canManageUsers);
+    if (btnOpenUser) {
+      btnOpenUser.classList.add('hidden');
+      btnOpenUser.classList.toggle('lg:flex', canManageUsers);
+    }
 
     // 3. Fallback if current active tab is not permitted for this user
     let targetTab = this.activeTab;
@@ -567,17 +645,27 @@ const BookingUI = {
     if (targetTab === 'technicians' && !canViewTechs) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if (targetTab === 'users' && (!canViewUsers || !isAdmin)) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if (targetTab === 'email-settings' && !canViewExtensions) targetTab = 'my-bookings';
+    if ((targetTab === 'event-list' || targetTab === 'event-calls' || targetTab === 'event-overview') && !canAccessEvents) {
+      targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
+    }
+    if ((targetTab === 'event-guests' || targetTab === 'event-invite') && !isEventAdmin) {
+      targetTab = canAccessEvents ? 'event-list' : (canViewSchedule ? 'timeline' : 'my-bookings');
+    }
     if (targetTab !== this.activeTab) {
       this.switchTab(targetTab);
     }
 
-    // 4. Extensions Visibility (Chỉ hiển thị trên Desktop >= 1024px cho Admin, Vận hành/Lead, PM/Requester)
+    // 4. Extensions & Unified Tools Accordion Visibility
     const sideExt = document.getElementById('sidebar-extensions-group');
     const mobileExt = document.getElementById('mobile-extensions-group');
+    const sideToolsGroup = document.getElementById('sidebar-group-tools');
+    const mobileToolsGroup = document.getElementById('mobile-group-tools');
     const overExt = document.getElementById('overview-extensions-group');
     const overTools = document.getElementById('overview-quick-tools-group');
     if (sideExt) sideExt.classList.toggle('hidden', !canUseExtensions);
     if (mobileExt) mobileExt.classList.add('hidden');
+    if (sideToolsGroup) sideToolsGroup.classList.toggle('hidden', !(canUseExtensions || canSeeSettings));
+    if (mobileToolsGroup) mobileToolsGroup.classList.toggle('hidden', !canSeeSettings);
     if (overTools) overTools.classList.toggle('hidden', !canUseExtensions);
     if (overExt) overExt.classList.toggle('hidden', !canViewExtensions);
 
@@ -598,6 +686,7 @@ const BookingUI = {
     if (topMenuRoleSection) {
       topMenuRoleSection.classList.toggle('hidden', !canAccessBubble);
     }
+    this.syncMobileBottomBar(this.activeTab || 'overview');
   },
 
   // ==========================================
@@ -750,17 +839,17 @@ const BookingUI = {
     if (filterAllBtn) {
       filterAllBtn.textContent = `Tất cả (${allNotifications.length})`;
       if (this.notificationFilter === 'all') {
-        filterAllBtn.className = 'px-2.5 py-1 rounded-lg bg-white shadow-2xs border border-slate-200 text-slate-900 font-semibold cursor-pointer transition-all';
+        filterAllBtn.className = 'px-2.5 py-1 rounded-lg bg-white shadow-2xs border border-slate-200 text-slate-900 font-semibold cursor-pointer transition-colors';
       } else {
-        filterAllBtn.className = 'px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white/60 transition-all cursor-pointer';
+        filterAllBtn.className = 'px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white/60 transition-colors cursor-pointer';
       }
     }
     if (filterUnreadBtn) {
       filterUnreadBtn.textContent = `Chưa đọc (${unreadCount})`;
       if (this.notificationFilter === 'unread') {
-        filterUnreadBtn.className = 'px-2.5 py-1 rounded-lg bg-white shadow-2xs border border-slate-200 text-slate-900 font-semibold cursor-pointer transition-all';
+        filterUnreadBtn.className = 'px-2.5 py-1 rounded-lg bg-white shadow-2xs border border-slate-200 text-slate-900 font-semibold cursor-pointer transition-colors';
       } else {
-        filterUnreadBtn.className = 'px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white/60 transition-all cursor-pointer';
+        filterUnreadBtn.className = 'px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white/60 transition-colors cursor-pointer';
       }
     }
 
@@ -828,7 +917,7 @@ const BookingUI = {
           </div>
           <div class="flex items-center gap-1.5 flex-shrink-0 mt-0.5">
             ${!item.read ? '<span class="w-2 h-2 rounded-full bg-slate-900 flex-shrink-0"></span>' : ''}
-            <button type="button" onclick="BookingUI.deleteNotificationItem('${item.id}', event)" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer opacity-70 hover:opacity-100" title="Xóa thông báo">
+            <button type="button" onclick="BookingUI.deleteNotificationItem('${item.id}', event)" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-[transform,opacity,colors] cursor-pointer opacity-70 hover:opacity-100" title="Xóa thông báo">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
             </button>
           </div>
@@ -965,7 +1054,7 @@ const BookingUI = {
         ? 'bg-slate-900 text-white font-bold shadow-xs'
         : 'text-slate-700 hover:bg-slate-100 font-semibold hover:text-slate-900';
       return `
-        <button type="button" onclick="BookingUI.selectCalendarMonth(${this.pickerYear}, ${idx})" class="py-2.5 px-1.5 rounded-xl text-center text-xs transition-all cursor-pointer ${activeClass}">
+        <button type="button" onclick="BookingUI.selectCalendarMonth(${this.pickerYear}, ${idx})" class="py-2.5 px-1.5 rounded-xl text-center text-xs transition-colors cursor-pointer ${activeClass}">
           ${name}
         </button>
       `;
@@ -1110,8 +1199,8 @@ const BookingUI = {
     if (durationTag) {
       durationTag.textContent = dayLabel;
       durationTag.className = effectiveDays === 0.5
-        ? 'text-[11px] font-bold text-amber-800 font-condensed bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200'
-        : 'text-[11px] font-bold text-slate-900 font-condensed bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200';
+        ? 'text-[11px] font-bold text-amber-800 font-mono bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200'
+        : 'text-[11px] font-bold text-slate-900 font-mono bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200';
     }
 
     if (rangeSublabel) {
@@ -1328,12 +1417,12 @@ const BookingUI = {
     if (badge && instructionText) {
       if (this.rangeStep === 1) {
         badge.textContent = 'Mốc thứ 2';
-        badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-700 font-condensed border border-amber-200/80';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 font-mono border border-amber-200/80';
         instructionText.textContent = `Đã chọn: ${this.formatDateDisplay(startDateVal)}. Nhấp ngày thứ 2 để đặt task liên ngày, hoặc nhấp lại để xong.`;
         if (instructionDot) instructionDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0 animate-ping';
       } else {
         badge.textContent = '1 Lịch chọn dải ngày';
-        badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-900 font-condensed border border-slate-200';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-900 font-mono border border-slate-200';
         instructionText.textContent = 'Nhấp 1 ngày để chọn task 1 ngày. Nhấp ngày thứ 2 để đặt task liên ngày.';
         if (instructionDot) instructionDot.className = 'w-1.5 h-1.5 rounded-full bg-slate-900 flex-shrink-0 animate-pulse';
       }
@@ -1358,7 +1447,7 @@ const BookingUI = {
       const dayStr = `${this.dpYear}-${String(this.dpMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const isToday = dayStr === todayStr;
 
-      let cellClass = 'py-2 text-center font-bold text-xs transition-all ';
+      let cellClass = 'py-2 text-center font-bold text-xs transition-colors ';
 
       if (this.rangeStep === 1) {
         // Range selection mode in progress
@@ -1367,9 +1456,9 @@ const BookingUI = {
         const isHoverEnd = this.hoverDate && dayStr === this.hoverDate && dayStr > startDateVal;
 
         if (isStart) {
-          cellClass += 'bg-slate-900 text-white font-extrabold shadow-xs cursor-pointer rounded-xl ring-2 ring-slate-400 ';
+          cellClass += 'bg-slate-900 text-white font-semibold shadow-xs cursor-pointer rounded-xl ring-2 ring-slate-400 ';
         } else if (isHoverEnd) {
-          cellClass += 'bg-slate-900 text-white font-extrabold shadow-xs cursor-pointer rounded-r-xl ';
+          cellClass += 'bg-slate-900 text-white font-semibold shadow-xs cursor-pointer rounded-r-xl ';
         } else if (isHover) {
           cellClass += 'bg-slate-100 text-slate-900 font-bold hover:bg-slate-200 cursor-pointer rounded-none ';
         } else {
@@ -1384,11 +1473,11 @@ const BookingUI = {
         const isInRange = startDateVal && endDateVal && dayStr > startDateVal && dayStr < endDateVal;
 
         if (isSingle) {
-          cellClass += 'bg-slate-900 text-white font-extrabold shadow-xs cursor-pointer rounded-xl ';
+          cellClass += 'bg-slate-900 text-white font-semibold shadow-xs cursor-pointer rounded-xl ';
         } else if (isStart) {
-          cellClass += 'bg-slate-900 text-white font-extrabold shadow-xs cursor-pointer rounded-l-xl rounded-r-none ';
+          cellClass += 'bg-slate-900 text-white font-semibold shadow-xs cursor-pointer rounded-l-xl rounded-r-none ';
         } else if (isEnd) {
-          cellClass += 'bg-slate-900 text-white font-extrabold shadow-xs cursor-pointer rounded-r-xl rounded-l-none ';
+          cellClass += 'bg-slate-900 text-white font-semibold shadow-xs cursor-pointer rounded-r-xl rounded-l-none ';
         } else if (isInRange) {
           cellClass += 'bg-slate-100 text-slate-900 font-bold hover:bg-slate-200 cursor-pointer rounded-none ';
         } else {
@@ -1523,13 +1612,24 @@ const BookingUI = {
       !document.getElementById('user-detail-view')?.classList.contains('hidden') ||
       !document.getElementById('user-add-view')?.classList.contains('hidden')
     );
-    const shouldShow = (this.activeTab && this.activeTab !== 'overview') || isSubUserView;
+    const isSubEventView = this.activeTab === 'event-calls' || this.activeTab === 'event-invite';
+    const isSubView = isSubUserView || isSubEventView;
+    const shouldShow = isSubView;
     backBtn.classList.toggle('hidden', !shouldShow);
     backBtn.classList.toggle('inline-flex', shouldShow);
-    backBtn.classList.toggle('lg:hidden', shouldShow && !isSubUserView);
+    backBtn.classList.remove('lg:hidden');
+    this.syncMobileBottomBar(this.activeTab || 'overview');
   },
 
   goBack() {
+    if (this.activeTab === 'event-invite') {
+      this.switchTab('event-calls', { isBack: true });
+      return;
+    }
+    if (this.activeTab === 'event-calls') {
+      this.switchTab('event-list', { isBack: true });
+      return;
+    }
     if (this.activeTab === 'users') {
       const detailView = document.getElementById('user-detail-view');
       const addView = document.getElementById('user-add-view');
@@ -1546,7 +1646,133 @@ const BookingUI = {
     this.switchTab(prevTab, { isBack: true });
   },
 
+  _navGroupsOpen: {
+    booking: true,
+    events: false,
+    tools: false
+  },
+
+  toggleNavGroup(groupKey, forceOpen = null) {
+    if (!['booking', 'events', 'tools'].includes(groupKey)) return;
+    const nextState = forceOpen !== null ? Boolean(forceOpen) : !this._navGroupsOpen[groupKey];
+    if (nextState) {
+      this._navGroupsOpen.booking = groupKey === 'booking';
+      this._navGroupsOpen.events = groupKey === 'events';
+      this._navGroupsOpen.tools = groupKey === 'tools';
+    } else {
+      this._navGroupsOpen[groupKey] = false;
+    }
+    this._renderNavGroupsState();
+  },
+
+  syncNavGroupsForTab(tabName) {
+    if (String(tabName || '').startsWith('event-')) {
+      this._navGroupsOpen.booking = false;
+      this._navGroupsOpen.events = true;
+      this._navGroupsOpen.tools = false;
+    } else if (['users', 'email-settings'].includes(tabName)) {
+      this._navGroupsOpen.booking = false;
+      this._navGroupsOpen.events = false;
+      this._navGroupsOpen.tools = true;
+    } else if (['timeline', 'approval', 'my-bookings', 'technicians'].includes(tabName)) {
+      this._navGroupsOpen.booking = true;
+      this._navGroupsOpen.events = false;
+      this._navGroupsOpen.tools = false;
+    } else if (tabName === 'overview') {
+      this._navGroupsOpen.booking = false;
+      this._navGroupsOpen.events = false;
+      this._navGroupsOpen.tools = false;
+    }
+    this._renderNavGroupsState();
+  },
+
+  toggleSidebarCollapse(forceState = null) {
+    const sidebar = document.getElementById('app-sidebar');
+    if (!sidebar) return;
+    const isCurrentlyCollapsed = sidebar.getAttribute('data-collapsed') === 'true';
+    const nextState = forceState === null ? !isCurrentlyCollapsed : Boolean(forceState);
+    sidebar.setAttribute('data-collapsed', nextState ? 'true' : 'false');
+    try {
+      localStorage.setItem('k_workspace_sidebar_collapsed', nextState ? '1' : '0');
+    } catch (_) {}
+  },
+
+  restoreSidebarCollapse() {
+    const sidebar = document.getElementById('app-sidebar');
+    if (!sidebar) return;
+    try {
+      const saved = localStorage.getItem('k_workspace_sidebar_collapsed') === '1';
+      sidebar.setAttribute('data-collapsed', saved ? 'true' : 'false');
+    } catch (_) {}
+  },
+
+  _renderNavGroupsState() {
+    const isOverviewActive = this.activeTab === 'overview';
+    const overviewIconBox = document.getElementById('sidebar-icon-overview');
+    if (overviewIconBox) {
+      overviewIconBox.classList.toggle('bg-slate-900', isOverviewActive);
+      overviewIconBox.classList.toggle('text-white', isOverviewActive);
+      overviewIconBox.classList.toggle('shadow-2xs', isOverviewActive);
+      overviewIconBox.classList.toggle('bg-white', !isOverviewActive);
+      overviewIconBox.classList.toggle('text-slate-500', !isOverviewActive);
+      overviewIconBox.classList.toggle('border', !isOverviewActive);
+      overviewIconBox.classList.toggle('border-slate-200/80', !isOverviewActive);
+    }
+    const isEventTabActive = String(this.activeTab || '').startsWith('event-');
+    const isToolsTabActive = ['users', 'email-settings'].includes(this.activeTab);
+    const isBookingTabActive = ['timeline', 'approval', 'my-bookings', 'technicians'].includes(this.activeTab);
+
+    ['booking', 'events', 'tools'].forEach((key) => {
+      const open = Boolean(this._navGroupsOpen[key]);
+      const activeInGroup = key === 'events' ? isEventTabActive : (key === 'tools' ? isToolsTabActive : isBookingTabActive);
+      const isHighlighted = activeInGroup;
+      const isLabelEmphasized = open || activeInGroup;
+
+      ['sidebar', 'mobile'].forEach((prefix) => {
+        const body = document.getElementById(`${prefix}-body-${key}`);
+        const chev = document.getElementById(`${prefix}-chevron-${key}`);
+        const dot = document.getElementById(`${prefix}-dot-${key}`);
+        const iconBox = document.getElementById(`${prefix}-icon-${key}`);
+        const label = document.getElementById(`${prefix}-label-${key}`);
+
+        if (body) {
+          body.classList.remove('hidden');
+          body.classList.toggle('grid-rows-[1fr]', open);
+          body.classList.toggle('opacity-100', open);
+          body.classList.toggle('mt-1', open);
+          body.classList.toggle('mb-2', open);
+          body.classList.toggle('grid-rows-[0fr]', !open);
+          body.classList.toggle('opacity-0', !open);
+          body.classList.toggle('mt-0', !open);
+          body.classList.toggle('mb-0', !open);
+          body.classList.toggle('pointer-events-none', !open);
+        }
+        if (chev) chev.classList.toggle('rotate-180', open);
+        if (dot) {
+          dot.classList.toggle('bg-emerald-500', activeInGroup);
+          dot.classList.toggle('bg-transparent', !activeInGroup);
+        }
+        if (iconBox) {
+          iconBox.classList.toggle('bg-slate-900', isHighlighted);
+          iconBox.classList.toggle('text-white', isHighlighted);
+          iconBox.classList.toggle('shadow-2xs', isHighlighted);
+          iconBox.classList.toggle('bg-white', !isHighlighted);
+          iconBox.classList.toggle('text-slate-500', !isHighlighted);
+          iconBox.classList.toggle('border', !isHighlighted);
+          iconBox.classList.toggle('border-slate-200/80', !isHighlighted);
+        }
+        if (label) {
+          label.classList.toggle('font-bold', activeInGroup);
+          label.classList.toggle('text-slate-900', isLabelEmphasized);
+          label.classList.toggle('font-semibold', !activeInGroup);
+          label.classList.toggle('text-slate-600', !isLabelEmphasized);
+        }
+      });
+    });
+  },
+
   switchTab(tabName, opts = {}) {
+    if (tabName === 'events' || tabName === 'event-overview') tabName = 'event-list';
     const canViewSchedule = BookingData.hasPermission('view_schedule');
     const canViewApproval = BookingData.hasPermission('view_approval_queue');
     const canViewTechs = BookingData.hasPermission('view_technicians');
@@ -1558,6 +1784,7 @@ const BookingUI = {
     if (tabName === 'technicians' && !canViewTechs) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
     if (tabName === 'users' && (!canViewUsers || BookingData.currentUser?.role !== 'admin')) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
     if (tabName === 'email-settings' && BookingData.currentUser?.role !== 'admin') tabName = 'my-bookings';
+    if (tabName.startsWith('event-') && (BookingData.currentUser?.role === 'technician' || Boolean(BookingData.currentUser?.is_technician))) tabName = 'my-bookings';
 
     const prevActiveTab = this.activeTab;
     if (!Array.isArray(this.tabHistory)) this.tabHistory = ['overview'];
@@ -1579,8 +1806,9 @@ const BookingUI = {
     }
 
     // 1. Cập nhật trạng thái Active tab theo chuẩn Tonal Surface (elevated white pill on #f2f4f7)
+    const navHighlightTab = (tabName === 'event-calls' || tabName === 'event-invite') ? 'event-list' : tabName;
     document.querySelectorAll('.booking-nav-tab').forEach(btn => {
-      const isCurrent = btn.dataset.tab === tabName;
+      const isCurrent = btn.dataset.tab === navHighlightTab;
       if (isCurrent) {
         btn.classList.add('bg-white', 'text-slate-900', 'font-semibold', 'shadow-2xs');
         btn.classList.remove('bg-slate-100', 'bg-slate-900', 'text-white', 'text-slate-500', 'text-slate-600', 'hover:text-slate-900', 'hover:bg-white/70', 'hover:bg-white/60', 'hover:bg-slate-50', 'hover:bg-slate-100', 'font-medium', 'font-bold', 'shadow-xs', 'border', 'border-slate-200/70');
@@ -1591,6 +1819,7 @@ const BookingUI = {
     });
 
     this.applyRolePermissions();
+    this.syncNavGroupsForTab(tabName);
 
     // 2. Dynamic Page Titles & Subtitles matching Single-Sheet SaaS Header
     const titleEl = document.getElementById('page-main-title');
@@ -1605,7 +1834,7 @@ const BookingUI = {
     const curUser = BookingData.currentUser;
     const isTechTitle = curUser?.role === 'technician' || Boolean(curUser?.is_technician);
     const titleMap = {
-      overview: ['Tổng quan công việc', 'Tổng quan', 'Theo dõi tiến độ task kỹ thuật và yêu cầu hỗ trợ theo thời gian thực.'],
+      overview: ['Tổng quan hệ thống', 'Tổng quan', 'Theo dõi nhanh điều phối kỹ thuật và tiến độ sự kiện toàn nền tảng.'],
       timeline: ['Lịch làm việc kỹ sư', 'Lịch làm việc', 'Lập kế hoạch và phân công task làm việc theo từng kỹ sư.'],
       approval: ['Duyệt yêu cầu', 'Duyệt yêu cầu', 'Phê duyệt hoặc từ chối nhanh các yêu cầu task kỹ thuật.'],
       'my-bookings': [
@@ -1615,13 +1844,56 @@ const BookingUI = {
       ],
       technicians: ['Đội ngũ kỹ sư', 'Đội ngũ kỹ sư', 'Hồ sơ năng lực, khối lượng task và trạng thái sẵn sàng.'],
       users: ['Người dùng & quyền', 'Người dùng & quyền', 'Phân quyền vai trò và tài khoản truy cập hệ thống.'],
-      'email-settings': ['Cấu hình Email & ICS', 'Email & lịch mời', 'Tùy chỉnh mẫu thông báo và lời mời Google Calendar.']
+      'email-settings': ['Cấu hình Email & ICS', 'Email & lịch mời', 'Tùy chỉnh mẫu thông báo và lời mời Google Calendar.'],
+      'event-list': ['Danh sách sự kiện', 'Sự kiện / Danh sách', 'Tạo mới, theo dõi tiến độ và bấm vào từng sự kiện để gọi mời & xem thống kê.'],
+      'event-calls': ['Chi tiết sự kiện', 'Sự kiện / Chi tiết', 'Gọi mời khách, cập nhật trạng thái sự kiện, xem thống kê và xuất báo cáo.'],
+      'event-invite': ['Thiết kế thiệp mời', 'Sự kiện / Thiệp mời', 'Tải nền A4, kéo thả vị trí tên & chức vụ (font Barlow), lưu mẫu và xuất PDF hàng loạt.'],
+      'event-guests': ['Danh bạ khách mời', 'Sự kiện / Danh bạ', 'Kho liên hệ dùng chung: Tên, Nhóm, SĐT/Email, Đơn vị/Chức vụ, Khu vực.']
     };
     const [resolvedTitle, resolvedCrumb, resolvedSub] = titleMap[tabName] || ['Tổng quan công việc', 'Tổng quan', ''];
     if (titleEl) titleEl.textContent = resolvedTitle;
     if (subEl) subEl.textContent = resolvedSub || '';
     if (mobileTitleEl) mobileTitleEl.textContent = resolvedTitle;
+    const mobileModuleEl = document.getElementById('mobile-page-module');
+    if (mobileModuleEl) {
+      if (String(tabName || '').startsWith('event-')) mobileModuleEl.textContent = 'Sự kiện & Khách mời';
+      else if (tabName === 'users' || tabName === 'email-settings') mobileModuleEl.textContent = 'Tiện ích & Cài đặt';
+      else if (tabName === 'overview') mobileModuleEl.textContent = 'K-Workspace';
+      else mobileModuleEl.textContent = 'Điều phối kỹ thuật';
+    }
     if (breadcrumbCurrentEl) breadcrumbCurrentEl.textContent = resolvedCrumb;
+
+    const headerActions = document.getElementById('page-header-actions');
+    if (headerActions) {
+      if (tabName === 'technicians') {
+        const canManageTechs = typeof BookingData !== 'undefined' && (
+          BookingData.hasPermission
+            ? BookingData.hasPermission('manage_technicians')
+            : (BookingData.currentUser?.role === 'admin' || BookingData.currentUser?.role === 'manager')
+        );
+        headerActions.innerHTML = `
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <div class="relative flex-1 sm:flex-initial">
+              <input id="tech-search-input" oninput="BookingUI.filterTechnicians(this.value)" type="text" placeholder="Tìm tên, SĐT, kỹ năng..." class="w-full sm:w-60 h-9 text-xs bg-slate-100/80 border border-transparent hover:bg-slate-100 rounded-xl pl-8 pr-3 text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10">
+              <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+            <button id="btn-open-tech-modal" onclick="BookingUI.openTechModal()" type="button" class="${canManageTechs ? '' : 'hidden '}h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs font-medium shadow-2xs flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer shrink-0">
+              <svg class="w-3.5 h-3.5 text-white flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              <span>Thêm kỹ sư</span>
+            </button>
+          </div>`;
+        const techInput = document.getElementById('tech-search-input');
+        if (techInput) techInput.value = this.techSearchQuery || '';
+      } else if (!String(tabName || '').startsWith('event-')) {
+        headerActions.innerHTML = '';
+      }
+      const strip = document.getElementById('mobile-page-heading-strip');
+      if (strip && !String(tabName || '').startsWith('event-')) {
+        const hasActions = Boolean(headerActions.innerHTML.trim());
+        strip.classList.toggle('hidden', !hasActions);
+        strip.classList.toggle('flex', hasActions);
+      }
+    }
 
     const overviewPanel = document.getElementById('panel-overview');
     const timelinePanel = document.getElementById('panel-timeline');
@@ -1630,6 +1902,7 @@ const BookingUI = {
     const techniciansPanel = document.getElementById('panel-technicians');
     const usersPanel = document.getElementById('panel-users');
     const emailSettingsPanel = document.getElementById('panel-email-settings');
+    const eventsPanel = document.getElementById('panel-events');
 
     const panelMap = {
       overview: overviewPanel,
@@ -1638,69 +1911,129 @@ const BookingUI = {
       'my-bookings': myBookingsPanel,
       technicians: techniciansPanel,
       users: usersPanel,
-      'email-settings': emailSettingsPanel
+      'email-settings': emailSettingsPanel,
+      'event-overview': eventsPanel,
+      'event-calls': eventsPanel,
+      'event-invite': eventsPanel,
+      'event-list': eventsPanel,
+      'event-guests': eventsPanel
     };
+    const targetPanel = panelMap[tabName] || null;
+    const uniquePanels = Array.from(new Set(Object.values(panelMap).filter(Boolean)));
     const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    Object.entries(panelMap).forEach(([key, el]) => {
-      if (!el) return;
-      const shouldShow = key === tabName;
+    uniquePanels.forEach((el) => {
+      const shouldShow = el === targetPanel;
       const wasHidden = el.classList.contains('hidden');
       el.classList.toggle('hidden', !shouldShow);
       if (shouldShow && wasHidden && !reduceMotion) {
-        el.classList.add('transition-all', 'duration-150', 'ease-out', 'opacity-0', 'translate-y-1');
+        el.classList.add('transition-opacity', 'duration-150', 'ease-out', 'opacity-0');
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            el.classList.remove('opacity-0', 'translate-y-1');
+            el.classList.remove('opacity-0');
           });
         });
       }
     });
 
-    // Update Mobile Bottom Bar Active States
-    const mobActionBtn = document.getElementById('mobile-bottom-tab-action');
-    const mobActionIcon = document.getElementById('mobile-bottom-action-icon');
-    const mobActionLabel = document.getElementById('mobile-bottom-action-label');
-    const mobPendingDot = document.getElementById('mobile-bottom-pending-dot');
-    const canApprove = BookingData.hasPermission('view_approval_queue');
-    const isTechnician = BookingData.currentUser?.role === 'technician' || Boolean(BookingData.currentUser?.is_technician);
-
-    if (mobActionBtn && mobActionLabel) {
-      if (canApprove) {
-        mobActionBtn.setAttribute('onclick', "BookingUI.switchTab('approval')");
-        mobActionBtn.setAttribute('data-mobile-tab', 'approval');
-        mobActionLabel.textContent = 'Duyệt đơn';
-        if (mobActionIcon) {
-          mobActionIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>`;
-        }
-        const pendingCount = (BookingData.bookings || []).filter(b => b.status === 'PENDING').length;
-        if (mobPendingDot) mobPendingDot.classList.toggle('hidden', pendingCount === 0);
-      } else {
-        mobActionBtn.setAttribute('onclick', "BookingUI.switchTab('my-bookings')");
-        mobActionBtn.setAttribute('data-mobile-tab', 'my-bookings');
-        mobActionLabel.textContent = isTechnician ? 'Task của tôi' : 'Đơn tôi';
-        if (mobActionIcon) {
-          mobActionIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>`;
-        }
-        if (mobPendingDot) mobPendingDot.classList.add('hidden');
-      }
-    }
-
-    document.querySelectorAll('.mobile-bottom-tab').forEach(btn => {
-      const t = btn.getAttribute('data-mobile-tab');
-      const isActive = t === tabName;
-      btn.classList.toggle('text-slate-900', isActive);
-      btn.classList.toggle('font-semibold', isActive);
-      btn.classList.toggle('bg-[#f7f8fa]', isActive);
-      btn.classList.toggle('rounded-xl', isActive);
-      btn.classList.toggle('text-slate-400', !isActive);
-      btn.classList.toggle('text-slate-500', false);
-      btn.classList.toggle('font-medium', !isActive);
-    });
+    // Context-Aware Mobile Bottom Bar (< 1024px)
+    this.syncMobileBottomBar(tabName);
 
     this.render();
     if (prevActiveTab !== tabName) {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
+  },
+
+  syncMobileBottomBar(tabName) {
+    const mobileBar = document.getElementById('mobile-bottom-bar');
+    const fabWrap = document.getElementById('mobile-bottom-booking-action');
+    const fabBtn = document.getElementById('mobile-bottom-primary-btn');
+    const fabIcon = document.getElementById('mobile-bottom-primary-icon');
+    const fabLabel = document.getElementById('mobile-bottom-primary-label');
+
+    const isSubUserView = tabName === 'users' && (
+      !document.getElementById('user-detail-view')?.classList.contains('hidden') ||
+      !document.getElementById('user-add-view')?.classList.contains('hidden')
+    );
+    const hideBottomBar = tabName === 'event-invite' || isSubUserView;
+    if (mobileBar) mobileBar.classList.toggle('hidden', hideBottomBar);
+
+    const slot2Btn = document.getElementById('mobile-bottom-tab-timeline');
+    const eventsBtn = document.getElementById('mobile-bottom-tab-action');
+    const mobPendingDot = document.getElementById('mobile-bottom-pending-dot');
+
+    const canApprove = BookingData.hasPermission('view_approval_queue');
+    const canCreateBooking = BookingData.hasPermission('create_booking');
+    const canViewSchedule = BookingData.hasPermission('view_schedule');
+    const canAccessEvents = BookingData.isSuperAdmin() || BookingData.hasPermission('access_events');
+    const isEventAdmin = BookingData.isSuperAdmin();
+    const canManageTechs = BookingData.hasPermission('manage_technicians');
+    const canManageUsers = BookingData.hasPermission('manage_users');
+    const isTechnician = BookingData.currentUser?.role === 'technician' || Boolean(BookingData.currentUser?.is_technician);
+
+    if (slot2Btn) slot2Btn.classList.toggle('hidden', !canViewSchedule);
+    if (eventsBtn) eventsBtn.classList.toggle('hidden', !canAccessEvents || isTechnician);
+
+    const pendingCount = canApprove ? (BookingData.bookings || []).filter(b => b.status === 'PENDING').length : 0;
+    if (mobPendingDot) mobPendingDot.classList.toggle('hidden', pendingCount === 0);
+
+    // Contextual FAB above fixed Bottom Bar
+    if (fabWrap && fabBtn && fabLabel) {
+      if (hideBottomBar || tabName === 'email-settings') {
+        fabWrap.classList.add('hidden');
+      } else {
+        let showFab = false;
+        let label = 'Đặt lịch';
+        let onClick = 'BookingUI.openBookingModal()';
+        let iconPath = `<path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>`;
+
+        if (tabName === 'event-list' && isEventAdmin) {
+          showFab = true;
+          label = 'Tạo sự kiện';
+          onClick = 'if (window.EventsUI) EventsUI.openEventFormModal(null)';
+        } else if (tabName === 'event-calls' || tabName === 'event-overview') {
+          showFab = true;
+          label = 'Gọi nhanh';
+          onClick = 'if (window.EventsUI) EventsUI.startActiveEventCallQueue()';
+          iconPath = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>`;
+        } else if (tabName === 'event-guests' && isEventAdmin) {
+          showFab = true;
+          label = 'Thêm khách';
+          onClick = 'if (window.EventsUI) EventsUI.openGuestFormModal(null, null)';
+        } else if (tabName === 'technicians' && canManageTechs) {
+          showFab = true;
+          label = 'Thêm kỹ sư';
+          onClick = 'BookingUI.openTechModal()';
+        } else if (tabName === 'users' && canManageUsers) {
+          showFab = true;
+          label = 'Thêm user';
+          onClick = 'BookingUI.openUserAdd()';
+        } else if (['timeline', 'approval', 'my-bookings'].includes(tabName) && canCreateBooking) {
+          showFab = true;
+          label = 'Đặt lịch';
+          onClick = 'BookingUI.openBookingModal()';
+        }
+
+        fabWrap.classList.toggle('hidden', !showFab);
+        if (showFab) {
+          fabLabel.textContent = label;
+          fabBtn.setAttribute('onclick', onClick);
+          if (fabIcon) fabIcon.innerHTML = iconPath;
+        }
+      }
+    }
+
+    const isEventsTab = String(tabName || '').startsWith('event-');
+    document.querySelectorAll('.mobile-bottom-tab').forEach(btn => {
+      const t = btn.getAttribute('data-mobile-tab');
+      const isActive = t === tabName || (isEventsTab && t === 'events');
+      btn.classList.toggle('text-slate-900', isActive);
+      btn.classList.toggle('font-semibold', isActive);
+      btn.classList.toggle('bg-[#f7f8fa]', isActive);
+      btn.classList.toggle('rounded-xl', isActive);
+      btn.classList.toggle('text-slate-500', !isActive);
+      btn.classList.toggle('font-medium', !isActive);
+    });
   },
 
   ensureSelectedTechId() {
@@ -1754,6 +2087,8 @@ const BookingUI = {
       this.renderUsers();
     } else if (this.activeTab === 'email-settings') {
       this.renderEmailSettings();
+    } else if (String(this.activeTab || '').startsWith('event-') && window.EventsUI) {
+      EventsUI.render(this.activeTab);
     }
 
     this.renderNotifications();
@@ -1785,789 +2120,7 @@ const BookingUI = {
     this._overviewChartResizeObserver.observe(container);
   },
 
-  // 0. OVERVIEW DASHBOARD VIEW CONTROLLER
-  renderOverview() {
-    const user = BookingData.currentUser;
-    if (!user) return;
-    const isTechnician = user.role === 'technician' || Boolean(user.is_technician);
-    const techId = user.tech_id || null;
-
-    const now = new Date();
-    const hour = now.getHours();
-    let timeGreeting = 'Chào buổi sáng';
-    if (hour >= 12 && hour < 18) {
-      timeGreeting = 'Chào buổi chiều';
-    } else if (hour >= 18 || hour < 5) {
-      timeGreeting = 'Chào buổi tối';
-    }
-
-    // 1. Personalized Greeting & Role-Aware Subtitle
-    const greetingNameEl = document.getElementById('overview-user-name');
-    if (greetingNameEl) {
-      const cleanName = BookingData.cleanUserName(user.full_name) || 'Bạn';
-      greetingNameEl.textContent = cleanName;
-    }
-
-    // 2. Today's Date Badge
-    const todayBadge = document.getElementById('overview-today-badge');
-    const dayNames = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-    const todayStr = BookingData.formatDateStr(now);
-    const dateFormatted = `${dayNames[now.getDay()]}, ${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
-    if (todayBadge) {
-      todayBadge.textContent = dateFormatted;
-    }
-
-    // 3. Stats Calculation (Role-aware)
-    const activeTechRecords = (BookingData.technicians || []).filter(t => t.is_active !== false);
-    const activeTechIdSet = new Set(activeTechRecords.map(t => t.tech_id));
-    const totalTechs = activeTechRecords.length;
-    const totalUsers = (BookingData.users || []).length;
-    const busyTodayTechIds = new Set(
-      (BookingData.bookings || [])
-        .filter(b => activeTechIdSet.has(b.tech_id) && b.booking_date <= todayStr && (b.end_date || b.booking_date) >= todayStr && (b.status === 'APPROVED' || b.status === 'PENDING'))
-        .map(b => b.tech_id)
-    );
-    const availableTechs = Math.max(totalTechs - busyTodayTechIds.size, 0);
-    const pendingCount = (BookingData.bookings || []).filter(b => b.status === 'PENDING').length;
-
-    const greetingSubEl = document.getElementById('overview-user-subtitle');
-    if (greetingSubEl) {
-      if (isTechnician) {
-        greetingSubEl.textContent = `${timeGreeting}! Theo dõi lịch làm việc cá nhân và các task hôm nay.`;
-      } else if (user.role === 'admin') {
-        greetingSubEl.textContent = `${timeGreeting}! Tổng quan nhân sự kỹ thuật, lịch làm việc và tiến độ task.`;
-      } else if (user.role === 'approver') {
-        greetingSubEl.textContent = `${timeGreeting}! Có ${pendingCount} yêu cầu chờ phê duyệt và ${availableTechs} kỹ sư sẵn sàng nhận task.`;
-      } else {
-        greetingSubEl.textContent = `${timeGreeting}! Tạo yêu cầu hỗ trợ kỹ thuật và theo dõi tiến độ phê duyệt.`;
-      }
-    }
-
-    // 30-Day Rolling Window for Active Tasks
-    const nowTime = Date.now();
-    const thirtyDaysAgoTime = nowTime - (30 * 24 * 60 * 60 * 1000);
-    const thirtyDaysFutureTime = nowTime + (30 * 24 * 60 * 60 * 1000);
-    const shifts30Days = (BookingData.bookings || []).filter(b => {
-      if (b.status !== 'APPROVED' && b.status !== 'COMPLETED') return false;
-      if (isTechnician && techId && b.tech_id !== techId) return false;
-      const dStr = b.booking_date || b.date;
-      if (!dStr) return false;
-      const bTime = new Date(dStr).getTime();
-      if (isNaN(bTime)) return true;
-      return bTime >= thirtyDaysAgoTime && bTime <= thirtyDaysFutureTime;
-    });
-    const approvedCount = shifts30Days.length;
-    const userEmailLower = (user?.email || '').toLowerCase().trim();
-    const myBookings = isTechnician
-      ? (BookingData.bookings || []).filter(b => Boolean(techId) && b.tech_id === techId)
-      : (BookingData.bookings || []).filter(b =>
-          ((b.requester_email || '').toLowerCase().trim() === userEmailLower) ||
-          ((b.created_by || '').toLowerCase().trim() === userEmailLower)
-        );
-    const myPendingCount = myBookings.filter(b => b.status === 'PENDING').length;
-    const myActiveShiftsCount = myBookings.filter(b => b.status !== 'CANCELLED' && b.status !== 'REJECTED').length;
-
-    const canViewApproval = BookingData.hasPermission('view_approval_queue');
-    const canViewUsers = BookingData.hasPermission('view_users');
-
-    const elAvail = document.getElementById('overview-stat-available');
-    const cardAvail = document.getElementById('overview-card-available');
-    const elPending = document.getElementById('overview-stat-pending');
-    const elPendingLabel = document.getElementById('overview-stat-pending-label');
-    const elPendingSub = document.getElementById('overview-stat-pending-sub');
-    const cardPending = document.getElementById('overview-card-pending');
-
-    const elApproved = document.getElementById('overview-stat-approved');
-    const elUsers = document.getElementById('overview-stat-users');
-    const elUsersLabel = document.getElementById('overview-stat-users-label');
-    const elUsersSub = document.getElementById('overview-stat-users-sub');
-    const cardUsers = document.getElementById('overview-card-users');
-
-    const elAvailSub = document.getElementById('overview-stat-available-sub');
-    const availBar = document.getElementById('overview-available-progress-bar');
-    const pendingPill = document.getElementById('overview-pending-smart-pill');
-    const elApprovedSub = document.getElementById('overview-stat-approved-sub');
-    const sparklineEl = document.getElementById('overview-task-sparkline');
-    const avatarStackEl = document.getElementById('overview-users-avatar-stack');
-
-    const activeSampleShift = (BookingData.bookings || []).find(b =>
-      b.booking_date <= todayStr &&
-      (b.end_date || b.booking_date) >= todayStr &&
-      (b.status === 'APPROVED' || b.status === 'PENDING')
-    );
-
-    if (isTechnician) {
-      const hasShiftToday = Boolean(techId) && busyTodayTechIds.has(techId);
-      if (elAvail) elAvail.textContent = hasShiftToday ? 'Đang làm task' : 'Sẵn sàng';
-      if (availBar) {
-        availBar.style.width = '100%';
-        availBar.className = `h-full rounded-full transition-all duration-300 ${hasShiftToday ? 'bg-amber-400' : 'bg-emerald-500'}`;
-      }
-      if (elAvailSub) elAvailSub.textContent = hasShiftToday ? 'Đang thực hiện task hôm nay' : 'Sẵn sàng nhận task';
-      if (cardAvail) cardAvail.setAttribute('onclick', "BookingUI.switchTab('timeline')");
-    } else {
-      if (elAvail) elAvail.textContent = `${availableTechs}/${totalTechs}`;
-      const availPct = totalTechs > 0 ? Math.round((availableTechs / totalTechs) * 100) : 0;
-      if (availBar) {
-        availBar.style.width = `${availPct > 0 ? Math.max(availPct, 12) : 100}%`;
-        availBar.className = `h-full rounded-full transition-all duration-300 ${totalTechs === 0 ? 'bg-slate-200' : (availableTechs > 0 ? 'bg-emerald-500' : 'bg-amber-400')}`;
-      }
-      if (elAvailSub) {
-        if (totalTechs === 0) {
-          elAvailSub.textContent = 'Chưa có kỹ sư';
-        } else {
-          elAvailSub.textContent = availableTechs === totalTechs
-            ? 'Tất cả sẵn sàng nhận task'
-            : (activeSampleShift ? `Đang làm task · ${activeSampleShift.location || activeSampleShift.title}` : `${busyTodayTechIds.size} đang thực hiện task`);
-        }
-      }
-      if (cardAvail) cardAvail.setAttribute('onclick', "BookingUI.switchTab('technicians')");
-    }
-
-    const displayPendingVal = canViewApproval ? pendingCount : myPendingCount;
-    if (canViewApproval) {
-      if (elPending) elPending.textContent = pendingCount;
-      if (elPendingLabel) elPendingLabel.textContent = 'Chờ phê duyệt';
-      if (cardPending) cardPending.setAttribute('onclick', "BookingUI.switchTab('approval')");
-    } else if (isTechnician) {
-      if (elPending) elPending.textContent = myPendingCount;
-      if (elPendingLabel) elPendingLabel.textContent = 'Task chờ duyệt';
-      if (cardPending) cardPending.setAttribute('onclick', "BookingUI.switchTab('my-bookings')");
-    } else {
-      if (elPending) elPending.textContent = myPendingCount;
-      if (elPendingLabel) elPendingLabel.textContent = 'Đơn chờ duyệt';
-      if (cardPending) cardPending.setAttribute('onclick', "BookingUI.switchTab('my-bookings')");
-    }
-
-    if (pendingPill) {
-      if (displayPendingVal > 0) {
-        pendingPill.textContent = 'Cần xử lý';
-        pendingPill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-amber-50 text-amber-800 whitespace-nowrap';
-      } else {
-        pendingPill.textContent = 'Sạch hàng đợi';
-        pendingPill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-emerald-50 text-emerald-700 whitespace-nowrap';
-      }
-    }
-    if (elPendingSub) {
-      elPendingSub.textContent = displayPendingVal > 0
-        ? `${displayPendingVal} yêu cầu đang đợi xử lý`
-        : 'Không có đơn tồn đọng';
-    }
-
-    if (elApproved) elApproved.textContent = approvedCount;
-
-    // 7-day Mini SVG Sparkline from real bookings
-    const scopedBookings = (isTechnician && techId)
-      ? (BookingData.bookings || []).filter(b => b.tech_id === techId)
-      : (BookingData.bookings || []);
-    const sparkCounts = [];
-    for (let offset = 6; offset >= 0; offset--) {
-      const d = new Date(now);
-      d.setDate(now.getDate() - offset);
-      const dKey = BookingData.formatDateStr(d);
-      const dayTotal = scopedBookings.filter(b =>
-        b.status !== 'CANCELLED' &&
-        b.status !== 'REJECTED' &&
-        (b.booking_date || '') <= dKey &&
-        (b.end_date || b.booking_date || '') >= dKey
-      ).length;
-      sparkCounts.push(dayTotal);
-    }
-    const weekTotal = sparkCounts.reduce((sum, n) => sum + n, 0);
-    if (elApprovedSub) {
-      elApprovedSub.textContent = `30 ngày · ${weekTotal} lượt 7 ngày qua`;
-    }
-    if (sparklineEl) {
-      const maxS = Math.max(...sparkCounts, 1);
-      const pts = sparkCounts.map((val, i) => {
-        const sx = Math.round((i / 6) * 66) + 3;
-        const sy = Math.round(21 - (val / maxS) * 16);
-        return [sx, sy];
-      });
-      const polyPoints = pts.map(p => `${p[0]},${p[1]}`).join(' ');
-      const areaPath = `M${pts[0][0]},23 L${pts.map(p => `${p[0]},${p[1]}`).join(' L')} L${pts[pts.length - 1][0]},23 Z`;
-      const lastPt = pts[pts.length - 1];
-      sparklineEl.innerHTML = `
-        <svg viewBox="0 0 72 24" class="w-full h-full overflow-visible" aria-hidden="true">
-          <path d="${areaPath}" fill="#10b981" fill-opacity="0.1" />
-          <polyline fill="none" stroke="#10b981" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${polyPoints}" />
-          <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="2.2" fill="#059669" />
-        </svg>
-      `;
-    }
-
-    if (canViewUsers) {
-      const usersList = BookingData.users || [];
-      const adminC = usersList.filter(u => u.role === 'admin').length;
-      const appC = usersList.filter(u => u.role === 'approver').length;
-      const reqC = usersList.filter(u => u.role === 'requester').length;
-      if (elUsers) elUsers.textContent = totalUsers;
-      if (elUsersLabel) elUsersLabel.textContent = 'Thành viên';
-      if (elUsersSub) elUsersSub.textContent = `${adminC} Admin · ${appC} Vận hành · ${reqC} PM`;
-      if (avatarStackEl) {
-        const previewUsers = usersList.slice(0, 4);
-        const extraUsers = usersList.length - previewUsers.length;
-        avatarStackEl.innerHTML = previewUsers.map(u => {
-          const initials = (u.full_name || 'U').trim().split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'U';
-          return u.avatar
-            ? `<img src="${u.avatar}" alt="${u.full_name || ''}" class="w-6 h-6 rounded-full object-cover ring-2 ring-white flex-shrink-0" title="${u.full_name || u.email || ''}">`
-            : `<span class="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-semibold text-[9px] flex items-center justify-center ring-2 ring-white flex-shrink-0" title="${u.full_name || u.email || ''}">${initials}</span>`;
-        }).join('') + (extraUsers > 0 ? `<span class="w-6 h-6 rounded-full bg-slate-900 text-white font-semibold text-[9px] flex items-center justify-center ring-2 ring-white flex-shrink-0">+${extraUsers}</span>` : '');
-      }
-      if (cardUsers) cardUsers.setAttribute('onclick', "BookingUI.switchTab('users')");
-    } else if (isTechnician) {
-      if (elUsers) elUsers.textContent = myActiveShiftsCount;
-      if (elUsersLabel) elUsersLabel.textContent = 'Tổng task của bạn';
-      if (elUsersSub) elUsersSub.textContent = 'Task được phân công';
-      if (avatarStackEl) avatarStackEl.innerHTML = '';
-      if (cardUsers) cardUsers.setAttribute('onclick', "BookingUI.switchTab('my-bookings')");
-    } else {
-      if (elUsers) elUsers.textContent = myBookings.length;
-      if (elUsersLabel) elUsersLabel.textContent = 'Đơn đã tạo';
-      if (elUsersSub) elUsersSub.textContent = 'Lịch sử đặt lịch';
-      if (avatarStackEl) avatarStackEl.innerHTML = '';
-      if (cardUsers) cardUsers.setAttribute('onclick', "BookingUI.switchTab('my-bookings')");
-    }
-
-    // 3b. Dynamic Technician Dots (Truthful data matching active technicians)
-
-    const dotsContainer = document.getElementById('overview-stat-tech-dots');
-    if (dotsContainer) {
-      const activeTechList = (BookingData.technicians || []).filter(t => t.is_active !== false);
-      if (activeTechList.length > 0) {
-        dotsContainer.innerHTML = activeTechList.map(t => {
-          const isBusy = busyTodayTechIds.has(t.tech_id);
-          const barColor = isBusy ? 'bg-amber-400' : 'bg-emerald-500';
-          return `<span class="w-1.5 h-2.5 rounded-[2px] ${barColor} transition-colors" title="${t.name}: ${isBusy ? 'Đang làm task' : 'Sẵn sàng'}"></span>`;
-        }).join('');
-      } else {
-        dotsContainer.innerHTML = '<span class="w-1.5 h-2.5 rounded-[2px] bg-slate-200"></span>';
-      }
-    }
-
-    // 4. Operational Health Legend & Dynamic Interactive Bar Chart
-    const elLegOverdue = document.getElementById('overview-legend-overdue');
-    const elLegPending = document.getElementById('overview-legend-pending');
-    const elLegAvail = document.getElementById('overview-legend-available');
-    const elChartTotal = document.getElementById('overview-chart-total-count');
-    const elChartYearBadge = document.getElementById('overview-chart-year-badge');
-    const elTechHeadline = document.getElementById('overview-total-technicians-headline');
-
-    const overdueBookingsList = BookingData.getOverdueTasks(isTechnician ? techId : null);
-    if (elLegOverdue) elLegOverdue.textContent = `${overdueBookingsList.length} task`;
-    if (elLegPending) elLegPending.textContent = `${pendingCount} task`;
-    if (elLegAvail) elLegAvail.textContent = `${availableTechs} kỹ sư`;
-    if (elTechHeadline) elTechHeadline.textContent = totalTechs;
-
-    // Sync active chart range pill button state ('7d' Bar | '30d' Line)
-    const chartRange = this.overviewChartRange === '30d' ? '30d' : '7d';
-    this.ensureOverviewChartObserver();
-    document.querySelectorAll('[data-chart-range]').forEach(btn => {
-      const isActiveRange = btn.getAttribute('data-chart-range') === chartRange;
-      if (isActiveRange) {
-        btn.className = 'px-2.5 py-1 rounded-lg bg-white text-slate-900 font-semibold shadow-2xs transition-all cursor-pointer';
-      } else {
-        btn.className = 'px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-900 font-medium transition-all cursor-pointer';
-      }
-    });
-
-    // Dynamic Full-Width SVG Chart from real BookingData.bookings
-    const chartContainer = document.getElementById('overview-chart-container');
-    const chartSvg = document.getElementById('overview-chart-svg');
-    const barsGroup = document.getElementById('overview-chart-bars-group');
-    const gridGroup = document.getElementById('overview-chart-grid-group');
-
-    const totalDays = chartRange === '30d' ? 30 : 7;
-    const shortWeekDays = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-    const daySeries = [];
-    for (let offset = totalDays - 1; offset >= 0; offset--) {
-      const d = new Date(now);
-      d.setDate(now.getDate() - offset);
-      const dKey = BookingData.formatDateStr(d);
-      const count = scopedBookings.filter(b =>
-        b.status !== 'CANCELLED' &&
-        b.status !== 'REJECTED' &&
-        (b.booking_date || '') <= dKey &&
-        (b.end_date || b.booking_date || '') >= dKey
-      ).length;
-      const dd = d.getDate();
-      const mm = d.getMonth() + 1;
-      daySeries.push({
-        dKey,
-        count,
-        isToday: offset === 0,
-        shortDate: `${dd}/${mm}`,
-        dayLabel: `${shortWeekDays[d.getDay()]} ${dd}/${mm}`
-      });
-    }
-
-    const windowStartKey = daySeries[0]?.dKey || todayStr;
-    const rangeUniqueTotal = scopedBookings.filter(b =>
-      b.status !== 'CANCELLED' &&
-      b.status !== 'REJECTED' &&
-      (b.end_date || b.booking_date || '') >= windowStartKey &&
-      (b.booking_date || '') <= todayStr
-    ).length;
-    const dayLoadSum = daySeries.reduce((sum, item) => sum + item.count, 0);
-
-    if (elChartTotal) {
-      elChartTotal.textContent = `${rangeUniqueTotal} task`;
-    }
-    if (elChartYearBadge) {
-      elChartYearBadge.textContent = chartRange === '30d' ? '30 ngày qua · Biểu đồ đường' : '7 ngày qua · Biểu đồ cột';
-    }
-
-    // Measure actual width so SVG fills 100% of container without side gutters or text stretch
-    const chartH = 176;
-    const measuredW = Math.round((chartContainer && chartContainer.clientWidth) || (chartSvg && chartSvg.getBoundingClientRect().width) || 720);
-    const chartW = measuredW > 120 ? measuredW : 720;
-    this.overviewChartLastWidth = chartW;
-    if (chartSvg) {
-      chartSvg.setAttribute('viewBox', `0 0 ${chartW} ${chartH}`);
-    }
-
-    const baseLineY = 142;
-    const topPadY = 22;
-    const maxHeight = baseLineY - topPadY;
-    const leftPad = 24;
-    const plotXEnd = chartW - 2;
-    const plotWidth = Math.max(plotXEnd - leftPad, 160);
-    const rawMax = Math.max(...daySeries.map(item => item.count), 2);
-    const maxCount = rawMax % 2 === 0 ? rawMax : rawMax + 1;
-
-    if (gridGroup) {
-      const midVal = Math.round(maxCount / 2);
-      const midY = Math.round(baseLineY - maxHeight / 2);
-      gridGroup.innerHTML = `
-        <text x="0" y="${baseLineY + 3}" fill="#94a3b8" font-size="10" font-family="Inter, sans-serif" font-weight="500">0</text>
-        <line x1="${leftPad}" y1="${baseLineY}" x2="${plotXEnd}" y2="${baseLineY}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3" />
-        <text x="0" y="${midY + 3}" fill="#94a3b8" font-size="10" font-family="Inter, sans-serif" font-weight="500">${midVal}</text>
-        <line x1="${leftPad}" y1="${midY}" x2="${plotXEnd}" y2="${midY}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3" />
-        <text x="0" y="${topPadY + 3}" fill="#94a3b8" font-size="10" font-family="Inter, sans-serif" font-weight="500">${maxCount}</text>
-        <line x1="${leftPad}" y1="${topPadY}" x2="${plotXEnd}" y2="${topPadY}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3" />
-      `;
-    }
-
-    if (barsGroup) {
-      let chartHtml = '';
-
-      if (chartRange === '7d') {
-        // 7-DAY FULL-WIDTH BAR CHART
-        const slotW = plotWidth / daySeries.length;
-        const barWidth = Math.min(48, Math.max(20, Math.round(slotW * 0.44)));
-        const useCompactLabel = chartW < 480;
-
-        daySeries.forEach((item, idx) => {
-          const centerX = leftPad + idx * slotW + slotW / 2;
-          const x = Math.round(centerX - barWidth / 2);
-          const barHeight = item.count > 0 ? Math.max(Math.round((item.count / maxCount) * maxHeight), 10) : 5;
-          const y = baseLineY - barHeight;
-          const hitX = Math.round(centerX - slotW / 2);
-          const pillW = 84;
-          const pillX = Math.min(Math.max(Math.round(centerX - pillW / 2), leftPad), chartW - pillW);
-          const pillY = Math.max(y - 26, 2);
-          const pillTextX = pillX + pillW / 2;
-          const pillTextY = pillY + 13;
-          const xLabel = item.isToday ? 'Hôm nay' : (useCompactLabel ? item.shortDate : item.dayLabel);
-
-          if (item.isToday) {
-            chartHtml += `
-              <g class="group cursor-pointer">
-                <rect x="${hitX}" y="0" width="${Math.ceil(slotW)}" height="${baseLineY + 16}" fill="transparent" />
-                <rect x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" rx="6" fill="#10b981" class="group-hover:fill-[#059669] transition-colors" />
-                <text x="${centerX}" y="${Math.max(y - 7, 13)}" fill="#059669" font-size="10.5" font-family="Plus Jakarta Sans, Inter, sans-serif" font-weight="700" text-anchor="middle" class="group-hover:opacity-0 transition-opacity">${item.count}</text>
-                <g class="opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-                  <rect x="${pillX}" y="${pillY}" width="${pillW}" height="19" rx="9.5" fill="#0f172a" />
-                  <text x="${pillTextX}" y="${pillTextY}" fill="#ffffff" font-size="10" font-family="Plus Jakarta Sans, Inter, sans-serif" font-weight="600" text-anchor="middle">${item.count} task · ${item.shortDate}</text>
-                </g>
-              </g>
-            `;
-          } else {
-            chartHtml += `
-              <g class="group cursor-pointer">
-                <rect x="${hitX}" y="0" width="${Math.ceil(slotW)}" height="${baseLineY + 16}" fill="transparent" />
-                <rect x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" rx="5" fill="${item.count > 0 ? 'url(#orvenDiagonalHatch)' : '#f1f5f9'}" stroke="${item.count > 0 ? '#cbd5e1' : '#e2e8f0'}" stroke-width="1" class="group-hover:stroke-slate-400 transition-colors" />
-                ${item.count > 0 ? `<text x="${centerX}" y="${Math.max(y - 7, 13)}" fill="#475569" font-size="10" font-family="Plus Jakarta Sans, Inter, sans-serif" font-weight="600" text-anchor="middle" class="group-hover:opacity-0 transition-opacity">${item.count}</text>` : ''}
-                <g class="opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-                  <rect x="${pillX}" y="${pillY}" width="${pillW}" height="19" rx="9.5" fill="#0f172a" />
-                  <text x="${pillTextX}" y="${pillTextY}" fill="#ffffff" font-size="10" font-family="Plus Jakarta Sans, Inter, sans-serif" font-weight="600" text-anchor="middle">${item.count} task · ${item.shortDate}</text>
-                </g>
-              </g>
-            `;
-          }
-
-          chartHtml += `
-            <text x="${centerX}" y="162" fill="${item.isToday ? '#0f172a' : '#94a3b8'}" font-size="11" font-family="Inter, sans-serif" font-weight="${item.isToday ? '600' : '500'}" text-anchor="middle">${xLabel}</text>
-          `;
-        });
-      } else {
-        // 30-DAY FULL-WIDTH LINE / SOFT AREA CHART
-        const innerXPad = 6;
-        const spanW = Math.max(plotWidth - innerXPad * 2, 120);
-        const stepX = spanW / (daySeries.length - 1);
-        const pts = daySeries.map((item, idx) => {
-          const px = Math.round((leftPad + innerXPad + idx * stepX) * 10) / 10;
-          const py = Math.round((baseLineY - (item.count / maxCount) * maxHeight) * 10) / 10;
-          return { ...item, idx, x: px, y: py };
-        });
-
-        const linePath = `M${pts.map(p => `${p.x},${p.y}`).join(' L')}`;
-        const areaPath = `M${pts[0].x},${baseLineY} L${pts.map(p => `${p.x},${p.y}`).join(' L')} L${pts[pts.length - 1].x},${baseLineY} Z`;
-
-        chartHtml += `
-          <path d="${areaPath}" fill="url(#overviewChartAreaGrad)" class="pointer-events-none" />
-          <path d="${linePath}" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none" />
-        `;
-
-        // Interactive hover hit-strips + active node tooltip per day
-        const tickIndices = new Set([0, 5, 10, 15, 20, 25, 29]);
-        pts.forEach(p => {
-          const hitW = Math.max(stepX, 8);
-          const hitX = Math.round((p.x - hitW / 2) * 10) / 10;
-          const pillW = 88;
-          const pillX = Math.min(Math.max(Math.round(p.x - pillW / 2), leftPad), chartW - pillW);
-          const pillY = Math.max(Math.round(p.y) - 28, 2);
-
-          chartHtml += `
-            <g class="group cursor-pointer">
-              <rect x="${hitX}" y="0" width="${hitW}" height="${baseLineY + 16}" fill="transparent" />
-              <line x1="${p.x}" y1="${topPadY}" x2="${p.x}" y2="${baseLineY}" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="2 2" class="opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-              ${p.isToday
-                ? `<circle cx="${p.x}" cy="${p.y}" r="4" fill="#10b981" stroke="#ffffff" stroke-width="2" class="pointer-events-none" />`
-                : (p.count > 0 ? `<circle cx="${p.x}" cy="${p.y}" r="2.2" fill="#10b981" stroke="#ffffff" stroke-width="1" class="group-hover:opacity-0 transition-opacity pointer-events-none" />` : '')}
-              <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#059669" stroke="#ffffff" stroke-width="2" class="opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-              <g class="opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-                <rect x="${pillX}" y="${pillY}" width="${pillW}" height="19" rx="9.5" fill="#0f172a" />
-                <text x="${pillX + pillW / 2}" y="${pillY + 13}" fill="#ffffff" font-size="10" font-family="Plus Jakarta Sans, Inter, sans-serif" font-weight="600" text-anchor="middle">${p.shortDate}: ${p.count} task</text>
-              </g>
-            </g>
-          `;
-
-          if (tickIndices.has(p.idx)) {
-            const anchor = p.idx === 0 ? 'start' : (p.idx === 29 ? 'end' : 'middle');
-            const xTxt = p.idx === 0 ? leftPad : (p.idx === 29 ? plotXEnd : p.x);
-            const txtLabel = p.isToday ? 'Hôm nay' : p.shortDate;
-            chartHtml += `
-              <text x="${xTxt}" y="162" fill="${p.isToday ? '#0f172a' : '#94a3b8'}" font-size="10.5" font-family="Inter, sans-serif" font-weight="${p.isToday ? '600' : '500'}" text-anchor="${anchor}">${txtLabel}</text>
-            `;
-          }
-        });
-      }
-
-      barsGroup.innerHTML = chartHtml;
-    }
-
-    const techRosterEl = document.getElementById('overview-tech-roster');
-    const techCountBadge = document.getElementById('overview-tech-count-badge');
-    if (techRosterEl) {
-      const activeTechs = (BookingData.technicians || []).filter(t => t.is_active !== false);
-      if (techCountBadge) {
-        techCountBadge.textContent = `${availableTechs}/${totalTechs} sẵn sàng`;
-      }
-
-      if (activeTechs.length === 0) {
-        techRosterEl.innerHTML = `
-          <div class="py-2 px-2 text-center w-full text-slate-400 text-xs">
-            Chưa có thông tin kỹ sư hôm nay
-          </div>
-        `;
-      } else {
-        techRosterEl.innerHTML = activeTechs.map(t => {
-          const todayBooking = BookingData.bookings.find(b => 
-            String(b.tech_id) === String(t.tech_id) &&
-            b.booking_date <= todayStr && (b.end_date || b.booking_date) >= todayStr &&
-            b.status !== 'CANCELLED' && b.status !== 'REJECTED'
-          );
-
-          const isOff = todayBooking && (/off|nghỉ|leave/i.test(todayBooking.title || '') || todayBooking.type === 'OFF');
-          const isBusy = Boolean(todayBooking) && !isOff;
-          const statusDot = isOff 
-            ? 'bg-slate-400' 
-            : (isBusy ? 'bg-amber-400 animate-pulse' : 'bg-emerald-500');
-          const statusText = isOff 
-            ? 'Nghỉ phép (OFF)' 
-            : (isBusy ? (todayBooking.location || todayBooking.title || 'Đang làm task') : 'Sẵn sàng');
-
-          const avatarUrl = t.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(t.name || 'KS')}&background=0f172a&color=fff&bold=true`;
-
-          return `
-            <div onclick="BookingUI.openBookingModal('${t.tech_id}')" class="flex-shrink-0 flex items-center gap-2 p-1.5 pr-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-100 hover:border-slate-200 transition-all cursor-pointer group" title="${t.name} • ${statusText} (Nhấn để giao việc nhanh)">
-              <div class="relative flex-shrink-0">
-                <img src="${avatarUrl}" alt="${t.name}" class="w-7 h-7 rounded-full object-cover border border-white">
-                <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ${statusDot} ring-2 ring-white"></span>
-              </div>
-              <div class="min-w-0">
-                <h4 class="text-xs font-semibold text-slate-800 truncate leading-tight group-hover:text-slate-900">${t.name}</h4>
-                <p class="text-[10px] text-slate-400 truncate leading-none mt-0.5">${statusText}</p>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-    }
-
-    // 5. Urgent Action Stream (Tonal Surface Alert Bar)
-    const urgentStreamContainer = document.getElementById('overview-urgent-stream-container');
-    if (urgentStreamContainer) {
-      const pendingApprovalList = canViewApproval 
-        ? BookingData.bookings.filter(b => b.status === 'PENDING').slice(0, 3) 
-        : [];
-      
-      const hasUrgentItems = pendingApprovalList.length > 0;
-
-      if (!hasUrgentItems) {
-        urgentStreamContainer.classList.add('hidden');
-        urgentStreamContainer.innerHTML = '';
-      } else {
-        urgentStreamContainer.classList.remove('hidden');
-        urgentStreamContainer.innerHTML = `
-          <div class="bg-[#f8f9fb] rounded-xl p-4 sm:p-5">
-            <div class="flex items-center justify-between gap-3 mb-3.5">
-              <div class="flex items-center gap-2.5">
-                <span class="w-6 h-6 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center flex-shrink-0 text-xs font-semibold font-display">
-                  ${pendingCount}
-                </span>
-                <div>
-                  <h3 class="text-sm font-semibold font-display text-slate-900">
-                    Cần phê duyệt ngay (${pendingCount} yêu cầu)
-                  </h3>
-                  <p class="text-xs text-slate-500">Xử lý trực tiếp 1 chạm không cần chuyển trang</p>
-                </div>
-              </div>
-              <button onclick="BookingUI.switchTab('approval')" class="text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer">
-                <span>Xem tất cả (${pendingCount})</span>
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-              </button>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              ${pendingApprovalList.map(b => {
-                const tech = BookingData.technicians.find(t => t.tech_id === b.tech_id);
-                const reqUser = (BookingData.users || []).find(u => (u.email || '').toLowerCase() === (b.requester_email || b.created_by || '').toLowerCase());
-                const reqName = reqUser?.full_name || b.requester_name || b.created_by || 'Người yêu cầu';
-                const dateDisplay = BookingUI.formatDateDisplay(b.booking_date);
-
-                return `
-                  <div class="bg-slate-50/90 rounded-xl p-3.5 flex flex-col justify-between gap-3">
-                    <div>
-                      <div class="flex items-center justify-between gap-2 mb-1.5">
-                        <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[11px] font-medium">Chờ duyệt</span>
-                        <span class="text-[11px] text-slate-400 font-medium">${dateDisplay}</span>
-                      </div>
-                      <h4 class="text-xs font-semibold text-slate-900 line-clamp-1 mb-1" title="${b.title}">${b.title}</h4>
-                      <div class="flex items-center gap-1.5 text-[11px] text-slate-500">
-                        <span class="truncate">${reqName}</span>
-                        <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                        <span class="font-medium text-slate-700 truncate">${tech ? tech.name : 'Chưa gán KS'}</span>
-                      </div>
-                    </div>
-
-                    <div class="flex items-center gap-2 pt-2 border-t border-slate-200/50">
-                      <button type="button" onclick="BookingUI.handleApprove('${b.booking_id}')" class="flex-1 h-8 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-2xs">
-                        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                        <span>Duyệt</span>
-                      </button>
-                      <button type="button" onclick="BookingUI.openDetailModal('${b.booking_id}')" class="h-8 px-2.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 text-xs font-medium flex items-center justify-center transition-all cursor-pointer">
-                        Chi tiết
-                      </button>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        `;
-      }
-    }
-
-    // Role-Aware Quick Access compatibility hook
-    const quickMod2 = document.getElementById('overview-quick-mod-approval');
-    if (quickMod2) {
-      quickMod2.setAttribute('onclick', canViewApproval ? "BookingUI.switchTab('approval')" : "BookingUI.switchTab('my-bookings')");
-    }
-
-    // 6. Orven "Operational Signals" Structured 12-Column List
-    const shiftsContainer = document.getElementById('overview-shifts-list');
-    const shiftsTitleEl = document.getElementById('overview-shifts-title');
-    if (shiftsTitleEl) {
-      shiftsTitleEl.textContent = isTechnician ? 'Task của bạn hôm nay' : 'Task & yêu cầu gần đây';
-    }
-    if (!shiftsContainer) return;
-
-    const canCreateBooking = BookingData.hasPermission('create_booking');
-    const overdueBookings = BookingData.getOverdueTasks(isTechnician ? techId : null);
-
-    const upcomingBookings = BookingData.bookings
-      .filter(b => {
-        if (b.status === 'CANCELLED' || b.status === 'REJECTED') return false;
-        if (isTechnician && techId && b.tech_id !== techId) return false;
-        return (b.end_date || b.booking_date) >= todayStr;
-      })
-      .sort((a, b) => a.booking_date.localeCompare(b.booking_date));
-
-    const combinedBookings = [...overdueBookings];
-    upcomingBookings.forEach(b => {
-      if (!combinedBookings.some(x => String(x.booking_id) === String(b.booking_id))) {
-        combinedBookings.push(b);
-      }
-    });
-    const displayList = combinedBookings.slice(0, 8);
-
-    if (displayList.length === 0) {
-      shiftsContainer.innerHTML = `
-        <div class="py-12 px-4 text-center">
-          <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
-            <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-          </div>
-          <p class="text-xs font-semibold text-slate-700">${isTechnician ? 'Bạn chưa có task nào hôm nay & sắp tới' : 'Chưa có task nào hôm nay & sắp tới'}</p>
-          <p class="text-[11px] text-slate-400 mt-1">${isTechnician ? 'Khi có task mới được phân công, thông tin sẽ hiển thị tại đây.' : 'Nhấn Đặt lịch để phân công kỹ sư.'}</p>
-          ${canCreateBooking ? `
-            <button onclick="BookingUI.openBookingModal()" class="mt-3.5 inline-flex px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-all items-center gap-1.5 cursor-pointer shadow-xs">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-              <span>Tạo task mới</span>
-            </button>
-          ` : ''}
-        </div>
-      `;
-      return;
-    }
-
-    const alertBannerHtml = overdueBookings.length > 0 ? `
-      <div class="px-5 py-3 bg-rose-50/70 border-b border-rose-100 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <span class="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-          </span>
-          <div class="min-w-0">
-            <h4 class="text-xs font-semibold text-rose-900 truncate">Có ${overdueBookings.length} task đã qua ngày cần hoàn thành</h4>
-            <p class="text-[11px] text-rose-700/80 truncate hidden sm:block">Các task đã tới hạn nhưng chưa xác nhận hoàn tất.</p>
-          </div>
-        </div>
-        <button type="button" onclick="BookingUI.openDetailModal('${overdueBookings[0].booking_id}')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium shrink-0 transition-all cursor-pointer shadow-2xs whitespace-nowrap">
-          Hoàn tất ngay
-        </button>
-      </div>
-    ` : '';
-
-    shiftsContainer.innerHTML = alertBannerHtml + displayList.map(b => {
-      const tech = BookingData.technicians.find(t => t.tech_id === b.tech_id);
-      const isOverdue = BookingData.isPendingCompletion(b);
-      const isCompleted = b.status === 'COMPLETED';
-      const isApproved = b.status === 'APPROVED';
-      const isInProgress = b.status === 'IN_PROGRESS';
-      const bDurationStr = b.end_date && b.end_date !== b.booking_date
-        ? `${this.formatDateDisplay(b.booking_date)} → ${this.formatDateDisplay(b.end_date)}`
-        : this.formatDateDisplay(b.booking_date);
-      const timeRange = b.start_time ? `${b.start_time.slice(0, 5)}–${(b.end_time || '').slice(0, 5) || '17:00'}` : 'Cả ngày';
-
-      const isOff = /off|nghỉ|leave/i.test(b.title || '') || /off|nghỉ|leave/i.test(b.notes || '') || b.type === 'OFF';
-      let statusBadgeHtml = '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700">Chờ duyệt</span>';
-      
-      if (isOff) {
-        statusBadgeHtml = '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600">Nghỉ (OFF)</span>';
-      } else if (isOverdue) {
-        statusBadgeHtml = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-50 text-rose-700"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span>Quá hạn</span>';
-      } else if (isInProgress) {
-        statusBadgeHtml = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Đang làm</span>';
-      } else if (isCompleted) {
-        statusBadgeHtml = '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-50 text-sky-700">Hoàn thành</span>';
-      } else if (isApproved) {
-        statusBadgeHtml = '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700">Đã duyệt</span>';
-      }
-
-      const techAvatarHtml = tech?.avatar
-        ? `<img src="${tech.avatar}" alt="${tech.name}" class="w-5 h-5 rounded-full object-cover flex-shrink-0">`
-        : `<span class="w-5 h-5 rounded-full bg-slate-100 text-slate-800 text-[9px] font-semibold flex items-center justify-center flex-shrink-0">${(tech?.name || 'KS').slice(0, 1)}</span>`;
-
-      return `
-        <div onclick="BookingUI.openDetailModal('${b.booking_id}')" class="px-4 sm:px-5 py-3.5 grid grid-cols-[1fr_auto] lg:grid-cols-12 items-start lg:items-center gap-x-3 gap-y-2 lg:gap-3 hover:bg-slate-50/70 transition-colors cursor-pointer group ${isOverdue ? 'bg-rose-50/20' : ''}">
-          <!-- Task & Location (Mobile Row 1 Left | Desktop Col 1-5) -->
-          <div class="lg:col-span-5 lg:order-1 min-w-0">
-            <p class="text-[13px] font-semibold text-slate-900 truncate group-hover:text-slate-950 leading-snug">${b.title}</p>
-            <p class="text-[11px] text-slate-400 truncate mt-0.5">${b.location || b.booking_id}</p>
-          </div>
-
-          <!-- Status Pill (Mobile Row 1 Right | Desktop Col 8-9) -->
-          <div class="lg:col-span-2 lg:order-3 flex items-center justify-self-end lg:justify-self-start pt-0.5 lg:pt-0">
-            ${statusBadgeHtml}
-          </div>
-
-          <!-- Technician (Mobile Row 2 Left | Desktop Col 10-11) -->
-          <div class="lg:col-span-2 lg:order-4 flex items-center gap-2 min-w-0">
-            ${techAvatarHtml}
-            <span class="text-xs font-medium text-slate-700 truncate">${tech ? tech.name : b.tech_id}</span>
-          </div>
-
-          <!-- Date & Time (Mobile Row 2 Right | Desktop Col 6-7) -->
-          <div class="lg:col-span-2 lg:order-2 flex items-center justify-self-end lg:justify-self-start gap-1.5 text-xs text-slate-600 text-right lg:text-left tabular-nums">
-            <svg class="hidden lg:block w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="1.8"/><path stroke-linecap="round" stroke-width="1.8" d="M12 6v6l4 2"/></svg>
-            <div class="flex items-center gap-1.5 lg:block min-w-0">
-              <span class="font-medium text-slate-600 lg:text-slate-700 text-[11px] lg:text-xs leading-tight whitespace-nowrap">${bDurationStr}</span>
-              <span class="text-slate-300 lg:hidden">•</span>
-              <span class="text-[10.5px] text-slate-400 font-mono leading-tight whitespace-nowrap lg:block">${timeRange}</span>
-            </div>
-          </div>
-
-          <!-- Hover-Emphasized Action (+) Button (Desktop Col 12) -->
-          <div class="hidden lg:flex lg:col-span-1 lg:order-5 justify-end">
-            <button type="button" onclick="event.stopPropagation(); BookingUI.openDetailModal('${b.booking_id}')" class="w-7 h-7 rounded-lg bg-slate-100 text-slate-500 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0" title="Xem chi tiết task">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-            </button>
-          </div>
-        </div>
-      `;
-    }).join('');
-  },
-
-  updateCounters() {
-    const user = BookingData.currentUser;
-    const userRole = user?.role;
-    const isTechnician = userRole === 'technician' || Boolean(user?.is_technician);
-    const techId = user?.tech_id || null;
-    const isApprover = userRole === 'approver' || userRole === 'admin' || userRole === 'manager';
-    const userEmailLower = (user?.email || '').toLowerCase().trim();
-    const scopedBookings = isTechnician
-      ? (BookingData.bookings || []).filter(b => Boolean(techId) && b.tech_id === techId)
-      : (BookingData.bookings || []);
-    const pendingCount = scopedBookings.filter(b => b.status === 'PENDING').length;
-    const approvedCount = scopedBookings.filter(b => b.status === 'APPROVED' || b.status === 'COMPLETED').length;
-    const totalCount = scopedBookings.filter(b => b.status !== 'CANCELLED' && b.status !== 'REJECTED').length;
-    const myBookings = isTechnician
-      ? scopedBookings
-      : (BookingData.bookings || []).filter(b =>
-          ((b.requester_email || '').toLowerCase().trim() === userEmailLower) ||
-          ((b.created_by || '').toLowerCase().trim() === userEmailLower)
-        );
-    const dispatchHistoryCount = isApprover ? (BookingData.bookings || []).length : myBookings.length;
-    const totalTechs = (BookingData.technicians || []).length;
-    const activeTechs = (BookingData.technicians || []).filter(t => t.is_active).length;
-
-    // Sidebar badges
-    const pendingBadge = document.getElementById('sidebar-pending-badge');
-    if (pendingBadge) {
-      pendingBadge.textContent = pendingCount;
-      pendingBadge.classList.toggle('hidden', pendingCount === 0);
-    }
-
-    // Technician tab stats
-    const techStatTotal = document.getElementById('tech-stat-total');
-    if (techStatTotal) techStatTotal.textContent = totalTechs;
-
-    const techStatActive = document.getElementById('tech-stat-active');
-    if (techStatActive) techStatActive.textContent = activeTechs;
-
-    const techStatShifts = document.getElementById('tech-stat-shifts');
-    if (techStatShifts) techStatShifts.textContent = totalCount;
-
-    // Card 1 Metrics Strip
-    const metricTotal = document.getElementById('metric-total-shifts');
-    const metricApproved = document.getElementById('metric-approved-shifts');
-    const metricPending = document.getElementById('metric-pending-shifts');
-
-    if (metricTotal) metricTotal.textContent = totalCount;
-    if (metricApproved) metricApproved.textContent = approvedCount;
-    if (metricPending) metricPending.textContent = pendingCount;
-  },
+  // Overview methods extracted to booking.overview.ui.js
 
   // 1. HORIZONTAL TECHNICIAN FILTER CHIPS (MOBILE: AVATAR + BADGE | DESKTOP: AVATAR + SHORT NAME + SHIFT COUNT)
   renderHorizontalTechList() {
@@ -2628,7 +2181,7 @@ const BookingUI = {
         <button type="button" onclick="BookingUI.selectTech('${tech.tech_id}')"
                 aria-label="${tech.name} (${techMonthShifts} task)"
                 aria-pressed="${isSelected}"
-                class="relative w-11 h-11 lg:w-auto lg:h-9 p-0.5 lg:pl-1.5 lg:pr-3 lg:py-0 rounded-full transition-all flex-shrink-0 inline-flex items-center justify-center lg:justify-start gap-2 cursor-pointer border ${
+                class="relative w-11 h-11 lg:w-auto lg:h-9 p-0.5 lg:pl-1.5 lg:pr-3 lg:py-0 rounded-full transition-colors flex-shrink-0 inline-flex items-center justify-center lg:justify-start gap-2 cursor-pointer border ${
                   isSelected
                     ? 'bg-white lg:bg-slate-900 text-slate-900 lg:text-white border-emerald-500 ring-2 ring-emerald-500/20 lg:ring-0 lg:border-slate-900 shadow-2xs'
                     : isDimmed
@@ -2666,8 +2219,8 @@ const BookingUI = {
     const calGridContainer = document.getElementById('calendar-28days-container');
 
     if (gridBtn && listBtn) {
-      const activeClass = 'w-8 h-7 rounded-lg bg-white text-slate-900 shadow-2xs transition-all cursor-pointer flex items-center justify-center';
-      const inactiveClass = 'w-8 h-7 rounded-lg text-slate-500 hover:text-slate-900 transition-all cursor-pointer flex items-center justify-center';
+      const activeClass = 'w-8 h-7 rounded-lg bg-white text-slate-900 shadow-2xs transition-colors cursor-pointer flex items-center justify-center';
+      const inactiveClass = 'w-8 h-7 rounded-lg text-slate-500 hover:text-slate-900 transition-colors cursor-pointer flex items-center justify-center';
       gridBtn.className = this.calendarViewMode === 'grid' ? activeClass : inactiveClass;
       listBtn.className = this.calendarViewMode === 'list' ? activeClass : inactiveClass;
     }
@@ -2677,7 +2230,9 @@ const BookingUI = {
     }
 
     this.renderCalendarAgenda();
+    this.renderOverview();
   },
+
 
   // 2. FULL MONTH CALENDAR MATRIX (5/6 WEEKS x 7 DAYS) WITH LANE ALLOCATION + AGENDA LIST
   renderMonthView() {
@@ -2837,9 +2392,9 @@ const BookingUI = {
                ondragenter="BookingUI.handleDragEnter(event, this, '${dateStr}')"
                ondragleave="BookingUI.handleDragLeave(event, this)"
                ondrop="BookingUI.handleDrop(event, '${dateStr}', this)"
-               class="min-h-[72px] sm:min-h-[126px] p-0.5 sm:p-1.5 flex flex-col justify-start gap-0.5 sm:gap-1 transition-all relative group/cell ${canCreateBooking ? 'cursor-pointer' : 'cursor-default'} ${
+               class="min-w-0 overflow-hidden min-h-[72px] sm:min-h-[126px] p-0.5 sm:p-1.5 flex flex-col justify-start gap-0.5 sm:gap-1 transition-colors duration-150 relative group/cell ${canCreateBooking ? 'cursor-pointer' : 'cursor-default'} ${
                  isToday
-                   ? 'bg-slate-50/90 ring-1 ring-inset ring-slate-900/20 z-10'
+                   ? 'bg-emerald-50/35 border-t-2 border-t-emerald-500 ring-1 ring-inset ring-emerald-500/20 z-10'
                    : dayInfo.isCurrentMonth
                      ? (isSunday ? 'bg-slate-50/55 hover:bg-slate-100/60' : 'bg-white hover:bg-slate-50/70')
                      : 'bg-slate-50/40 hover:bg-slate-100/50'
@@ -2848,11 +2403,17 @@ const BookingUI = {
             <!-- Date Number -->
             <div class="h-5 sm:h-6 flex items-center justify-between px-0.5 select-none mb-0.5 tabular-nums">
               ${isToday ? `
-                <span class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-slate-900 text-white flex items-center justify-center text-[10px] sm:text-xs font-bold font-condensed shadow-2xs">
-                  ${dayNum}
-                </span>
+                <div class="flex items-center gap-1.5">
+                  <span class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-slate-900 text-white flex items-center justify-center text-[10px] sm:text-xs font-bold font-mono shadow-2xs">
+                    ${dayNum}
+                  </span>
+                  <span class="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    Hôm nay
+                  </span>
+                </div>
               ` : `
-                <span class="px-1 rounded-md flex items-center justify-center text-[11px] sm:text-xs font-condensed ${
+                <span class="px-1 rounded-md flex items-center justify-center text-[11px] sm:text-xs font-mono ${
                   !dayInfo.isCurrentMonth
                     ? 'text-slate-300 font-normal'
                     : isSunday
@@ -2967,7 +2528,7 @@ const BookingUI = {
                          onmouseenter="BookingUI.showQuickPeek(event, '${b.booking_id}')"
                          onmouseleave="BookingUI.hideQuickPeek()"
                          ${dragAttrs}
-                         class="h-5 sm:h-7 w-full max-w-full overflow-hidden px-1 sm:px-2 rounded-md sm:rounded-lg ${baseBg} ${leftAccent} transition-all flex items-center justify-center sm:justify-start gap-1 ${dragCursorClass}"
+                         class="h-5 sm:h-7 w-full max-w-full overflow-hidden px-1 sm:px-2 rounded-md sm:rounded-lg ${baseBg} ${leftAccent} transition-transform duration-150 hover:-translate-y-px flex items-center justify-center sm:justify-start gap-1 ${dragCursorClass}"
                          title="${tech ? tech.name : ''}: ${b.title} (${b.location || 'Văn phòng'}) [${bTimeFull}] • ${statusLabel}${dragHint}">
                       ${overdueIcon}
                       ${liveProgressIcon}
@@ -2985,7 +2546,7 @@ const BookingUI = {
                          onmouseenter="BookingUI.showQuickPeek(event, '${b.booking_id}')"
                          onmouseleave="BookingUI.hideQuickPeek()"
                          ${dragAttrs}
-                         class="h-5 sm:h-7 ${rightMargin} overflow-hidden px-1 sm:px-2 rounded-l-md sm:rounded-l-lg ${baseBg} ${!isWeekContinuation ? leftAccent : ''} flex items-center justify-center sm:justify-start gap-1 z-20 transition-all ${dragCursorClass}"
+                         class="h-5 sm:h-7 ${rightMargin} overflow-hidden px-1 sm:px-2 rounded-l-md sm:rounded-l-lg ${baseBg} ${!isWeekContinuation ? leftAccent : ''} flex items-center justify-center sm:justify-start gap-1 z-20 transition-colors ${dragCursorClass}"
                          title="${tech ? tech.name : ''}: ${b.title} (${bStart} đến ${bEnd}) [${bTimeFull}] • ${statusLabel}${dragHint}">
                       ${overdueIcon}
                       ${liveProgressIcon}
@@ -3002,7 +2563,7 @@ const BookingUI = {
                          onmouseenter="BookingUI.showQuickPeek(event, '${b.booking_id}')"
                          onmouseleave="BookingUI.hideQuickPeek()"
                          ${dragAttrs}
-                         class="h-5 sm:h-7 ${leftMargin} px-1.5 rounded-r-md sm:rounded-r-lg ${baseBg} flex items-center justify-end z-20 transition-all ${dragCursorClass}"
+                         class="h-5 sm:h-7 ${leftMargin} px-1.5 rounded-r-md sm:rounded-r-lg ${baseBg} flex items-center justify-end z-20 transition-colors ${dragCursorClass}"
                          title="${tech ? tech.name : ''}: ${b.title} (${isEnd ? `Hết ca ${bEnd}` : 'Tiếp tục tuần sau'}) [${bTimeFull || '08:00 - 17:00'}] • ${statusLabel}${dragHint}">
                     </div>
                   `;
@@ -3020,7 +2581,7 @@ const BookingUI = {
                          onmouseenter="BookingUI.showQuickPeek(event, '${b.booking_id}')"
                          onmouseleave="BookingUI.hideQuickPeek()"
                          ${dragAttrs}
-                         class="h-5 sm:h-7 ${spanClass} ${baseBg} flex items-center justify-center z-20 transition-all ${dragCursorClass}"
+                         class="h-5 sm:h-7 ${spanClass} ${baseBg} flex items-center justify-center z-20 transition-colors ${dragCursorClass}"
                          title="${tech ? tech.name : ''}: ${b.title} (${bStart} đến ${bEnd}) • ${statusLabel}${dragHint}">
                     </div>
                   `;
@@ -3037,7 +2598,9 @@ const BookingUI = {
 
     container.innerHTML = html;
     this.renderCalendarAgenda();
+    this.renderOverview();
   },
+
 
   // SCANNABLE AGENDA LIST FOR CURRENT SELECTED MONTH (1-SECOND SCANNING ON MOBILE & LIST VIEW)
   renderCalendarAgenda() {
@@ -3125,64 +2688,34 @@ const BookingUI = {
             : `${this.formatDateDisplay(b.booking_date)} → ${this.formatDateDisplay(bEnd)}`;
 
           const isOff = /off|nghỉ|leave/i.test(b.title || '') || /off|nghỉ|leave/i.test(b.notes || '') || b.type === 'OFF';
-          let agendaBadgeClass = 'bg-amber-50 text-amber-800 border border-amber-200/80';
-          let agendaStatusText = 'Chờ duyệt';
-          let agendaDateBoxClass = 'bg-amber-50 text-amber-800 border border-amber-200/80';
-          if (isOff) {
-            agendaBadgeClass = 'bg-slate-100 text-slate-700 border border-slate-200/90';
-            agendaStatusText = 'Nghỉ (OFF)';
-            agendaDateBoxClass = 'bg-slate-100 text-slate-700 border border-slate-200/90';
-          } else if (b.status === 'IN_PROGRESS') {
-            agendaBadgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200/90';
-            agendaStatusText = 'Đang thực hiện';
-            agendaDateBoxClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200/90';
-          } else if (isCompleted) {
-            agendaBadgeClass = 'bg-sky-50 text-sky-700 border border-sky-200/80';
-            agendaStatusText = 'Hoàn thành';
-            agendaDateBoxClass = 'bg-sky-50 text-sky-700 border border-sky-200/80';
-          } else if (isApproved) {
-            agendaBadgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200/80';
-            agendaStatusText = 'Đã duyệt';
-            agendaDateBoxClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200/80';
-          }
+          const agendaDateBoxClass = isTodayShift
+            ? 'bg-slate-900 text-white'
+            : 'bg-slate-100/90 border border-slate-200/60 text-slate-700';
+
+          const timeText = isOff ? 'OFF' : `${(b.start_time || '08:00').slice(0, 5)}–${(b.end_time || '17:00').slice(0, 5)}`;
+          const multiDayText = b.booking_date !== bEnd
+            ? `${this.formatDateDisplay(b.booking_date).slice(0, 5)}→${this.formatDateDisplay(bEnd).slice(0, 5)} • `
+            : '';
 
           return `
-            <div onclick="BookingUI.openDetailModal('${b.booking_id}')" class="px-4 py-3.5 flex items-start gap-3 hover:bg-[#f7f8fa] transition-colors cursor-pointer group">
-              <div class="w-10 h-10 rounded-xl ${isTodayShift ? 'bg-slate-900 text-white' : agendaDateBoxClass} flex flex-col items-center justify-center flex-shrink-0 mt-0.5">
+            <div onclick="BookingUI.openDetailModal('${b.booking_id}')" class="px-5 py-3.5 flex items-center gap-3 hover:bg-slate-50/70 active:bg-slate-100/70 transition-colors cursor-pointer group">
+              <div class="w-10 h-10 rounded-xl ${agendaDateBoxClass} flex flex-col items-center justify-center flex-shrink-0">
                 <span class="text-[9px] font-medium leading-none opacity-80">${monthNum}</span>
                 <span class="text-sm font-bold leading-tight mt-0.5">${dayNum}</span>
               </div>
-              <div class="flex-1 min-w-0 space-y-1">
-                <!-- Row 1: Title + Time Pill Top-Right -->
-                <div class="flex items-start justify-between gap-2">
-                  <span class="text-[13px] font-semibold text-slate-900 truncate leading-snug">${b.title}</span>
-                  ${isOff ? `
-                    <span class="inline-flex items-center font-mono font-medium text-slate-600 bg-[#f7f8fa] border border-slate-200/80 px-1.5 py-0.5 rounded-md text-[10px] shrink-0">
-                      OFF
-                    </span>
-                  ` : `
-                    <span class="inline-flex items-center gap-1 font-mono font-medium text-slate-600 bg-[#f7f8fa] border border-slate-200/80 px-1.5 py-0.5 rounded-md text-[10px] shrink-0 whitespace-nowrap">
-                      <svg class="w-3 h-3 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 1118 0z"/></svg>
-                      ${(b.start_time || '08:00').slice(0, 5)}–${(b.end_time || '17:00').slice(0, 5)}
-                    </span>
-                  `}
+              <div class="flex-1 min-w-0 space-y-0.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[13.5px] font-semibold text-slate-900 truncate leading-snug">${b.title}</span>
+                  ${this.renderStatusDot(b)}
                 </div>
                 ${b.location ? `<p class="text-[11px] text-slate-500 truncate">${b.location}</p>` : ''}
-                <!-- Row 3: Technician & Date + Status Pill & Chevron -->
-                <div class="flex items-center justify-between gap-2 pt-0.5">
-                  <div class="flex items-center gap-1.5 text-[11px] text-slate-500 min-w-0">
-                    <span class="font-medium text-slate-700 truncate">${tech ? tech.name : b.tech_id}</span>
-                    <span class="text-slate-300 shrink-0">•</span>
-                    <span class="text-slate-500 shrink-0 whitespace-nowrap">${dateRangeLabel}</span>
-                  </div>
-                  <div class="flex items-center gap-1.5 flex-shrink-0">
-                    <span class="px-2 py-0.5 rounded-md text-[10px] font-medium ${agendaBadgeClass} whitespace-nowrap">
-                      ${agendaStatusText}
-                    </span>
-                    <svg class="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                  </div>
+                <div class="flex items-center gap-1.5 text-[11.5px] text-slate-500 min-w-0 pt-0.5">
+                  <span class="font-medium text-slate-700 truncate">${tech ? tech.name : b.tech_id}</span>
+                  <span class="text-slate-300 shrink-0">•</span>
+                  <span class="font-mono text-[11px] text-slate-500 shrink-0 whitespace-nowrap tabular-nums">${multiDayText}${timeText}</span>
                 </div>
               </div>
+              ${Lucide.chevronRight}
             </div>
           `;
         }).join('')}
@@ -3277,38 +2810,23 @@ const BookingUI = {
       const bEnd = b.end_date || b.booking_date;
       const dateStr = bStart === bEnd ? this.formatDateDisplay(bStart) : `${this.formatDateDisplay(bStart)} → ${this.formatDateDisplay(bEnd)}`;
 
-      const timeStr = (b.start_time && b.end_time) ? `${b.start_time.slice(0, 5)} - ${b.end_time.slice(0, 5)}` : '08:00 - 17:00';
+      const timeStr = (b.start_time && b.end_time) ? `${b.start_time.slice(0, 5)}–${b.end_time.slice(0, 5)}` : '08:00–17:00';
+      const shortDate = bStart === bEnd
+        ? this.formatDateDisplay(bStart).slice(0, 5)
+        : `${this.formatDateDisplay(bStart).slice(0, 5)}→${this.formatDateDisplay(bEnd).slice(0, 5)}`;
 
       return `
-        <article class="p-4 hover:bg-slate-50/70 transition-colors space-y-2.5">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-xs font-semibold font-display text-slate-900 tracking-wide">${b.booking_id}</span>
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-xs font-bold font-condensed text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">${dateStr}</span>
-              <span class="text-[11px] font-mono font-bold text-slate-900 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-md">(${timeStr})</span>
+        <article onclick="BookingUI.openApprovalDetail('${b.booking_id}')" class="px-5 py-3.5 hover:bg-slate-50/70 active:bg-slate-100/70 transition-colors flex items-center justify-between gap-3 cursor-pointer">
+          <div class="min-w-0 flex-1 space-y-1">
+            <h4 class="text-sm font-semibold leading-snug text-slate-900 truncate">${b.title}</h4>
+            <div class="flex items-center gap-1.5 text-xs text-slate-500 min-w-0">
+              ${tech && tech.avatar ? `<img src="${tech.avatar}" alt="" class="w-4 h-4 shrink-0 rounded-full object-cover">` : ''}
+              <span class="truncate font-medium text-slate-700">${tech ? tech.name : b.tech_id}</span>
+              <span class="text-slate-300 shrink-0">•</span>
+              <span class="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">${shortDate} ${timeStr}</span>
             </div>
           </div>
-          <div>
-            <h4 class="text-sm font-bold leading-snug text-slate-900">${b.title}</h4>
-            <div class="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500">
-              <span class="truncate flex items-center gap-1">${Lucide.mapPin} ${b.location || 'Văn phòng'}</span>
-              <span class="flex items-center gap-1.5 flex-shrink-0 font-semibold text-slate-800">
-                ${tech && tech.avatar ? `<img src="${tech.avatar}" alt="" class="w-5 h-5 shrink-0 rounded-full object-cover border border-slate-200">` : ''}
-                <span>${tech ? tech.name : b.tech_id}</span>
-              </span>
-            </div>
-          </div>
-          <div class="grid grid-cols-[1fr_1fr_auto] gap-2 pt-1">
-            <button type="button" onclick="BookingUI.handleApprove('${b.booking_id}')" class="h-9 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition-colors flex items-center justify-center gap-1 cursor-pointer">
-              ${Lucide.check} <span>Duyệt</span>
-            </button>
-            <button type="button" onclick="BookingUI.openRejectModal('${b.booking_id}', 'list')" class="h-9 rounded-xl border border-rose-200 text-rose-700 font-medium text-xs transition-colors hover:bg-rose-50 flex items-center justify-center gap-1 cursor-pointer">
-              ${Lucide.x} <span>Từ chối</span>
-            </button>
-            <button type="button" onclick="BookingUI.openApprovalDetail('${b.booking_id}')" class="h-9 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer">
-              Chi tiết
-            </button>
-          </div>
+          ${Lucide.chevronRight}
         </article>
       `;
     }).join('');
@@ -3322,33 +2840,30 @@ const BookingUI = {
       const timeStr = (b.start_time && b.end_time) ? `${b.start_time.slice(0, 5)} - ${b.end_time.slice(0, 5)}` : '08:00 - 17:00';
 
       return `
-        <tr class="hover:bg-slate-50/70 transition-colors">
-          <td class="py-3 px-4 font-bold font-condensed text-slate-900 whitespace-nowrap">${b.booking_id}</td>
+        <tr onclick="BookingUI.openApprovalDetail('${b.booking_id}')" class="hover:bg-slate-50/70 transition-colors cursor-pointer group">
+          <td class="py-3 px-4 font-medium font-mono text-slate-500 whitespace-nowrap">${b.booking_id}</td>
           <td class="py-3 px-3.5 min-w-[200px]">
-            <p class="font-bold text-slate-900 text-sm leading-snug">${b.title}</p>
+            <p class="font-semibold text-slate-900 text-sm leading-snug">${b.title}</p>
             <p class="text-slate-500 mt-0.5 flex items-center gap-1">${Lucide.mapPin} ${b.location}</p>
             ${b.notes ? `<p class="mt-0.5 text-[11px] text-slate-400 flex items-center gap-1 truncate max-w-xs leading-normal">${Lucide.fileText} <span class="truncate">${b.notes}</span></p>` : ''}
           </td>
           ${this.renderPersonnelCellHtml(tech, b.requester_email, reqName)}
-          <td class="py-3 px-3.5 font-condensed whitespace-nowrap">
-            <p class="font-bold text-slate-800 flex items-center">${bStart === bEnd ? bStart : `<span>${bStart}</span><span class="inline-flex items-center mx-1 text-slate-400">${Lucide.arrowRight}</span><span>${bEnd}</span>`}</p>
-            <p class="text-slate-500 text-[11px] font-mono">${timeStr}</p>
+          <td class="py-3 px-3.5 font-mono whitespace-nowrap">
+            <p class="font-medium text-slate-800 flex items-center">${bStart === bEnd ? bStart : `<span>${bStart}</span><span class="inline-flex items-center mx-1 text-slate-400">${Lucide.arrowRight}</span><span>${bEnd}</span>`}</p>
+            <p class="text-slate-400 text-[11px] font-mono">${timeStr}</p>
           </td>
           <td class="py-3 px-3.5 whitespace-nowrap">
-            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
-              ${Lucide.clock} Chờ duyệt
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Chờ duyệt
             </span>
           </td>
-          <td class="py-3 px-4 text-right whitespace-nowrap">
+          <td class="py-3 px-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
             <div class="flex items-center justify-end gap-1.5">
-              <button onclick="BookingUI.handleApprove('${b.booking_id}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer">
-                ${Lucide.check} Duyệt
+              <button type="button" onclick="BookingUI.openRejectModal('${b.booking_id}', 'list')" class="w-8 h-8 rounded-xl bg-rose-50/80 hover:bg-rose-100/80 text-rose-600 transition-colors inline-flex items-center justify-center cursor-pointer" title="Từ chối" aria-label="Từ chối">
+                ${Lucide.x}
               </button>
-              <button onclick="BookingUI.openRejectModal('${b.booking_id}', 'list')" class="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 font-medium text-xs transition-colors flex items-center gap-1 cursor-pointer">
-                ${Lucide.x} Từ chối
-              </button>
-              <button type="button" onclick="BookingUI.openApprovalDetail('${b.booking_id}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 font-medium text-xs transition-colors cursor-pointer">
-                Chi tiết
+              <button type="button" onclick="BookingUI.handleApprove('${b.booking_id}')" class="w-8 h-8 rounded-xl bg-slate-900 hover:bg-slate-800 text-white transition-colors inline-flex items-center justify-center shadow-2xs cursor-pointer" title="Duyệt" aria-label="Duyệt">
+                ${Lucide.check}
               </button>
             </div>
           </td>
@@ -3432,11 +2947,15 @@ const BookingUI = {
     }
 
     const curFilter = this.myBookingsFilter || 'ALL';
+    const qBooking = (this.myBookingsSearch || '').toLowerCase().trim();
     const filteredList = list.filter(b => {
-      if (curFilter === 'ALL') return true;
-      if (curFilter === 'OVERDUE') return BookingData.isPendingCompletion(b);
-      if (curFilter === 'APPROVED') return b.status === 'APPROVED' && !BookingData.isPendingCompletion(b);
-      return b.status === curFilter;
+      if (curFilter === 'OVERDUE' && !BookingData.isPendingCompletion(b)) return false;
+      else if (curFilter === 'APPROVED' && (b.status !== 'APPROVED' || BookingData.isPendingCompletion(b))) return false;
+      else if (curFilter !== 'ALL' && curFilter !== 'OVERDUE' && curFilter !== 'APPROVED' && b.status !== curFilter) return false;
+      if (!qBooking) return true;
+      const tech = BookingData.technicians.find(t => t.tech_id === b.tech_id);
+      const hay = `${b.booking_id || ''} ${b.title || ''} ${b.location || ''} ${b.notes || ''} ${tech?.name || ''} ${b.requester_name || ''}`.toLowerCase();
+      return hay.includes(qBooking);
     });
 
     const filterChips = [
@@ -3513,68 +3032,26 @@ const BookingUI = {
       const canCompleteThis = (b.status === 'APPROVED' || b.status === 'IN_PROGRESS' || isOverdue) && (isAssignedTech || isSuper || isApprover);
 
       const isOff = /off|nghỉ|leave/i.test(b.title || '') || /off|nghỉ|leave/i.test(b.notes || '') || b.type === 'OFF';
-      let badge = '';
-      if (isOff) {
-        badge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-slate-100 text-slate-700">Nghỉ (OFF)</span>`;
-      } else if (isOverdue) {
-        badge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-rose-50 text-rose-700"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Cần hoàn thành</span>`;
-      } else if (b.status === 'COMPLETED') {
-        badge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-sky-50 text-sky-700">${Lucide.check} Hoàn thành</span>`;
-      } else if (b.status === 'APPROVED') {
-        badge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-emerald-50 text-emerald-700">${Lucide.check} Đã duyệt</span>`;
-      } else if (b.status === 'PENDING') {
-        badge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-amber-50 text-amber-800">${Lucide.clock} Chờ duyệt</span>`;
-      } else if (b.status === 'REJECTED') {
-        badge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-rose-50 text-rose-700">${Lucide.x} Từ chối</span>`;
-      } else {
-        badge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-slate-100 text-slate-600">Đã hủy</span>`;
-      }
+      const badge = this.renderStatusDot(b, isOverdue);
+      const shortDate = bStart === bEnd
+        ? this.formatDateDisplay(bStart).slice(0, 5)
+        : `${this.formatDateDisplay(bStart).slice(0, 5)}→${this.formatDateDisplay(bEnd).slice(0, 5)}`;
 
       return `
-        <div onclick="BookingUI.openDetailModal('${b.booking_id}')" class="p-3.5 sm:p-4 hover:bg-slate-50/70 transition-colors space-y-2 cursor-pointer">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-              <span class="font-semibold font-mono text-slate-500 text-[11px]">${b.booking_id}</span>
-              <span class="text-slate-300">•</span>
-              <span class="font-medium text-slate-700 text-xs">${dateStr}</span>
-              <span class="text-slate-400 text-[11px] font-mono">${isOff ? 'OFF' : timeStr}</span>
+        <div onclick="BookingUI.openDetailModal('${b.booking_id}')" class="px-5 py-3.5 hover:bg-slate-50/70 active:bg-slate-100/70 transition-colors flex items-center justify-between gap-3 cursor-pointer ${isOverdue ? 'bg-rose-50/25' : ''}">
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="font-semibold text-slate-900 text-sm leading-snug truncate">${b.title}</h4>
+              ${badge}
             </div>
-            ${badge}
+            <div class="flex items-center gap-1.5 text-xs text-slate-500 min-w-0">
+              ${tech && tech.avatar ? `<img src="${tech.avatar}" alt="" class="w-4 h-4 shrink-0 rounded-full object-cover">` : ''}
+              <span class="truncate font-medium text-slate-700">${tech ? tech.name : b.tech_id}</span>
+              <span class="text-slate-300 shrink-0">•</span>
+              <span class="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">${shortDate} ${isOff ? 'OFF' : timeStr}</span>
+            </div>
           </div>
-          <div>
-            <h4 class="font-semibold text-slate-900 text-[14px] leading-snug">${b.title}</h4>
-            <div class="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500">
-              <span class="truncate flex items-center gap-1">${Lucide.mapPin} ${b.location || 'Văn phòng'}</span>
-              <span class="flex items-center gap-1.5 flex-shrink-0 font-medium text-slate-800">
-                ${tech && tech.avatar ? `<img src="${tech.avatar}" alt="" class="w-4 h-4 shrink-0 rounded-full object-cover">` : ''}
-                <span>${tech ? tech.name : b.tech_id}</span>
-              </span>
-            </div>
-            ${b.status === 'REJECTED' && b.reject_reason ? `
-              <p class="mt-1.5 text-rose-600 text-xs font-medium flex items-center gap-1">
-                ${Lucide.x} <span>Lý do: ${b.reject_reason}</span>
-              </p>
-            ` : ''}
-          </div>
-          ${(canCompleteThis || canEditThis || (b.status === 'PENDING' && canCancelBooking)) ? `
-            <div class="pt-1 flex items-center justify-end gap-2 flex-wrap" onclick="event.stopPropagation()">
-              ${canCompleteThis ? `
-                <button onclick="BookingUI.handleCompleteBooking('${b.booking_id}')" class="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs">
-                  ${Lucide.check} <span>Hoàn thành</span>
-                </button>
-              ` : ''}
-              ${canEditThis ? `
-                <button onclick="BookingUI.openEditBookingModal('${b.booking_id}')" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs transition-colors cursor-pointer flex items-center gap-1.5">
-                  ${Lucide.pencil} <span>Sửa</span>
-                </button>
-              ` : ''}
-              ${b.status === 'PENDING' && canCancelBooking ? `
-                <button onclick="BookingUI.handleCancel('${b.booking_id}')" class="h-9 px-3 rounded-xl hover:bg-rose-50 text-rose-600 font-medium text-xs transition-colors cursor-pointer">
-                  Hủy đơn
-                </button>
-              ` : ''}
-            </div>
-          ` : ''}
+          ${Lucide.chevronRight}
         </div>
       `;
     }).join('');
@@ -3592,28 +3069,13 @@ const BookingUI = {
       const canCompleteThis = (b.status === 'APPROVED' || b.status === 'IN_PROGRESS' || isOverdue) && (isAssignedTech || isSuper || isApprover);
 
       const isOff = /off|nghỉ|leave/i.test(b.title || '') || /off|nghỉ|leave/i.test(b.notes || '') || b.type === 'OFF';
-      let badge = '';
-      if (isOff) {
-        badge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700">Nghỉ (OFF)</span>`;
-      } else if (isOverdue) {
-        badge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-rose-50 text-rose-700"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Cần hoàn thành</span>`;
-      } else if (b.status === 'COMPLETED') {
-        badge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-sky-50 text-sky-700">${Lucide.check} Hoàn thành</span>`;
-      } else if (b.status === 'APPROVED') {
-        badge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700">${Lucide.check} Đã duyệt</span>`;
-      } else if (b.status === 'PENDING') {
-        badge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-800">${Lucide.clock} Chờ duyệt</span>`;
-      } else if (b.status === 'REJECTED') {
-        badge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-rose-50 text-rose-700">${Lucide.x} Từ chối</span>`;
-      } else {
-        badge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600">Đã hủy</span>`;
-      }
+      const badge = this.renderStatusDot(b, isOverdue);
 
       const rowHighlightClass = isOverdue ? 'bg-rose-50/25 hover:bg-rose-50/50 border-l-4 border-l-rose-500' : 'hover:bg-slate-50/70';
 
       return `
         <tr onclick="BookingUI.openDetailModal('${b.booking_id}')" class="group ${rowHighlightClass} transition-colors cursor-pointer">
-          <td class="py-3 px-4 font-bold font-condensed tabular-nums text-slate-900 whitespace-nowrap">${b.booking_id}</td>
+          <td class="py-3 px-4 font-bold font-mono tabular-nums text-slate-900 whitespace-nowrap">${b.booking_id}</td>
           <td class="py-3 px-3.5 min-w-[200px]">
             <p class="font-bold text-slate-900 text-sm">${b.title}</p>
             <p class="text-slate-500 mt-0.5 flex items-center gap-1">${Lucide.mapPin} ${b.location}</p>
@@ -3634,26 +3096,28 @@ const BookingUI = {
               </td>
             `
           }
-          <td class="py-3 px-3.5 font-condensed tabular-nums whitespace-nowrap">
+          <td class="py-3 px-3.5 font-mono tabular-nums whitespace-nowrap">
             <p class="font-bold text-slate-800 flex items-center">${b.booking_date === (b.end_date || b.booking_date) ? b.booking_date : `<span>${b.booking_date}</span><span class="inline-flex items-center mx-1 text-slate-400">${Lucide.arrowRight}</span><span>${b.end_date}</span>`}</p>
             <p class="text-slate-500 text-[11px] font-mono tabular-nums">${timeStr}</p>
           </td>
           <td class="py-3 px-3.5 whitespace-nowrap">${badge}</td>
           <td class="py-3 px-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
-            <div class="flex items-center justify-end gap-1 flex-wrap">
-              <button onclick="BookingUI.openDetailModal('${b.booking_id}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-xs lg:opacity-55 lg:group-hover:opacity-100 transition-all cursor-pointer">Chi tiết</button>
+            <div class="flex items-center justify-end gap-1.5">
+              <button type="button" onclick="BookingUI.openDetailModal('${b.booking_id}')" class="h-8 px-3 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-xs lg:opacity-55 lg:group-hover:opacity-100 transition-[transform,opacity,colors] cursor-pointer inline-flex items-center">Chi tiết</button>
               ${canCompleteThis ? `
-                <button onclick="BookingUI.handleCompleteBooking('${b.booking_id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs ${isOverdue ? 'animate-pulse' : ''}">
-                  ${Lucide.check} <span>${isOverdue ? 'Xác nhận hoàn thành' : 'Hoàn thành'}</span>
+                <button type="button" onclick="BookingUI.handleCompleteBooking('${b.booking_id}')" class="${isOverdue ? 'h-8 px-3 animate-pulse' : 'w-8 h-8'} rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1 shadow-2xs" title="${isOverdue ? 'Xác nhận hoàn thành' : 'Hoàn thành'}" aria-label="${isOverdue ? 'Xác nhận hoàn thành' : 'Hoàn thành'}">
+                  ${Lucide.check}${isOverdue ? ' <span>Xác nhận hoàn thành</span>' : ''}
                 </button>
               ` : ''}
               ${canEditThis ? `
-                <button onclick="BookingUI.openEditBookingModal('${b.booking_id}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-xs lg:opacity-55 lg:group-hover:opacity-100 transition-all cursor-pointer inline-flex items-center gap-1">
-                  ${Lucide.pencil} <span>Sửa</span>
+                <button type="button" onclick="BookingUI.openEditBookingModal('${b.booking_id}')" class="w-8 h-8 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 text-slate-600 hover:text-slate-900 lg:opacity-70 lg:group-hover:opacity-100 transition-[transform,opacity,colors] cursor-pointer inline-flex items-center justify-center" title="Sửa" aria-label="Sửa">
+                  ${Lucide.pencil}
                 </button>
               ` : ''}
               ${b.status === 'PENDING' && canCancelBooking ? `
-                <button onclick="BookingUI.handleCancel('${b.booking_id}')" class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-medium text-xs lg:opacity-55 lg:group-hover:opacity-100 transition-all cursor-pointer">Hủy đơn</button>
+                <button type="button" onclick="BookingUI.handleCancel('${b.booking_id}')" class="w-8 h-8 rounded-xl bg-rose-50/80 hover:bg-rose-100/80 text-rose-600 lg:opacity-70 lg:group-hover:opacity-100 transition-[transform,opacity,colors] cursor-pointer inline-flex items-center justify-center" title="Hủy đơn" aria-label="Hủy đơn">
+                  ${Lucide.x}
+                </button>
               ` : ''}
             </div>
           </td>
@@ -3741,11 +3205,15 @@ const BookingUI = {
       this.updateModalTechCard(defaultTechId);
       this.renderCustomTechOptions(defaultTechId);
 
+      const isEditOff = /off|nghỉ|leave/i.test(b.title || '') || /off|nghỉ|leave/i.test(b.notes || '') || b.type === 'OFF';
+      this.setBookingTypeQuick(isEditOff ? 'off' : 'work', true);
+
       this._modalTimeEditedManually = true;
       this._autoSaturdayHalfDay = false;
       const startDate = b.booking_date;
       const endDate = b.end_date || b.booking_date;
       this.updateModalDateRangeDisplay(startDate, endDate);
+      this.setBookingTypeQuick('work', true);
     } else {
       const isTech = BookingData.currentUser?.role === 'technician' || Boolean(BookingData.currentUser?.is_technician);
       const techSelfId = isTech ? (BookingData.currentUser?.tech_id || 'TECH-003') : '';
@@ -3778,6 +3246,7 @@ const BookingUI = {
       this.renderCustomTechOptions(defaultTechId);
 
       this.updateModalDateRangeDisplay(startDate, endDate);
+      this.setBookingTypeQuick('work', true);
     }
 
     const immediateContainer = document.getElementById('booking-modal-immediate-container');
@@ -3829,26 +3298,53 @@ const BookingUI = {
     this.refreshModalDurationDisplay();
   },
 
-  setBookingTypeQuick(type) {
-    if (type === 'off') {
-      const titleInput = document.getElementById('modal-title');
-      const locInput = document.getElementById('modal-location');
-      if (titleInput) titleInput.value = '[OFF] Nghỉ phép';
-      if (locInput) locInput.value = 'Nghỉ phép';
+  _modalBookingType: 'work',
 
-      const sDate = document.getElementById('modal-booking-date')?.value || '';
-      const eDate = document.getElementById('modal-end-date')?.value || sDate;
-      const isSingleSat = Boolean(sDate) && sDate === eDate && BookingData.isSaturdayDate(sDate);
+  setBookingTypeQuick(type, silent = false) {
+    const mode = type === 'off' ? 'off' : 'work';
+    this._modalBookingType = mode;
 
-      if (isSingleSat) {
-        this.setBookingTimePreset('morning', true);
-        this._autoSaturdayHalfDay = true;
-        if (window.Toast) Toast.show('Thứ 7 làm việc nửa ngày (08:00–12:00 • 0.5 ngày nghỉ phép).', 'info', 'Đăng ký OFF Thứ 7');
-      } else {
-        this.setBookingTimePreset('fullday', true);
-        if (window.Toast) Toast.show('Đã chuyển mục đích sang "Nghỉ phép (OFF)"', 'info', 'Đăng ký OFF');
+    const btnWork = document.getElementById('btn-booking-type-work');
+    const btnOff = document.getElementById('btn-booking-type-off');
+    const activeCls = 'h-8 rounded-lg bg-white text-slate-900 shadow-2xs text-xs font-semibold transition-colors cursor-pointer';
+    const inactiveCls = 'h-8 rounded-lg text-slate-500 hover:text-slate-900 text-xs font-medium transition-colors cursor-pointer';
+    if (btnWork) btnWork.className = mode === 'work' ? activeCls : inactiveCls;
+    if (btnOff) btnOff.className = mode === 'off' ? activeCls : inactiveCls;
+
+    const titleInput = document.getElementById('modal-title');
+    const locInput = document.getElementById('modal-location');
+    const immediateContainer = document.getElementById('booking-modal-immediate-container');
+    const immediateCheck = document.getElementById('modal-start-immediately');
+    const isEditing = Boolean(document.getElementById('modal-booking-id')?.value);
+
+    if (mode === 'off') {
+      if (titleInput) {
+        titleInput.placeholder = 'VD: Nghỉ phép năm, việc gia đình...';
+        if (!silent && !titleInput.value.trim()) titleInput.value = '[OFF] Nghỉ phép';
       }
-      this.refreshModalDurationDisplay();
+      if (locInput && !locInput.value.trim()) locInput.value = 'Nghỉ phép';
+      if (immediateContainer) immediateContainer.classList.add('hidden');
+      if (immediateCheck) immediateCheck.checked = false;
+
+      if (!silent) {
+        const sDate = document.getElementById('modal-booking-date')?.value || '';
+        const eDate = document.getElementById('modal-end-date')?.value || sDate;
+        const isSingleSat = Boolean(sDate) && sDate === eDate && BookingData.isSaturdayDate(sDate);
+        if (isSingleSat) {
+          this.setBookingTimePreset('morning', true);
+          this._autoSaturdayHalfDay = true;
+        } else {
+          this.setBookingTimePreset('fullday', true);
+        }
+        this.refreshModalDurationDisplay();
+      }
+    } else {
+      if (titleInput) {
+        titleInput.placeholder = 'VD: Bảo trì mạng, setup POS...';
+        if (!silent && titleInput.value.trim() === '[OFF] Nghỉ phép') titleInput.value = '';
+      }
+      if (locInput && !silent && locInput.value.trim() === 'Nghỉ phép') locInput.value = '';
+      if (immediateContainer) immediateContainer.classList.toggle('hidden', isEditing);
     }
   },
 
@@ -3880,9 +3376,12 @@ const BookingUI = {
     const endDate = document.getElementById('modal-end-date').value || bDate;
     let startTime = document.getElementById('modal-start-time')?.value || '08:00';
     let endTime = document.getElementById('modal-end-time')?.value || '17:00';
-    const title = document.getElementById('modal-title').value.trim();
-    const location = document.getElementById('modal-location').value.trim();
+    const rawTitle = document.getElementById('modal-title').value.trim();
+    const rawLocation = document.getElementById('modal-location').value.trim();
     const notes = document.getElementById('modal-notes').value.trim();
+    const isOffType = this._modalBookingType === 'off';
+    const title = (isOffType && rawTitle && !/off|nghỉ|leave/i.test(rawTitle)) ? `[OFF] ${rawTitle}` : rawTitle;
+    const location = rawLocation || (isOffType ? 'Nghỉ phép' : '');
 
     if (!title) {
       Toast.show('Vui lòng nhập tiêu đề/nhiệm vụ!', 'error');
@@ -4311,34 +3810,7 @@ const BookingUI = {
     const isOff = /off|nghỉ|leave/i.test(b.title || '') || /off|nghỉ|leave/i.test(b.notes || '') || b.type === 'OFF';
     const isOverdue = BookingData.isPendingCompletion(b);
 
-    let statusText = '';
-    if (isOff) {
-      statusText = `<span class="inline-flex items-center gap-1.5 whitespace-nowrap text-slate-700 font-medium bg-slate-100 px-2.5 py-0.5 rounded-md border border-slate-200/80 text-xs">
-        <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span> Nghỉ phép (OFF)
-      </span>`;
-    } else if (isOverdue) {
-      statusText = `<span class="inline-flex items-center gap-1.5 whitespace-nowrap text-rose-700 font-medium bg-rose-50 px-2.5 py-0.5 rounded-md border border-rose-200/80 text-xs">
-        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Cần hoàn thành
-      </span>`;
-    } else if (b.status === 'IN_PROGRESS') {
-      statusText = `<span class="inline-flex items-center gap-1.5 whitespace-nowrap text-emerald-700 font-medium bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200/80 text-xs">
-        <span class="relative flex h-2 w-2 shrink-0">
-          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-          <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-        </span>
-        Đang thực hiện
-      </span>`;
-    } else if (b.status === 'APPROVED') {
-      statusText = `<span class="inline-flex items-center gap-1.5 whitespace-nowrap text-emerald-700 font-medium bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200/80 text-xs">${Lucide.check} Đã duyệt</span>`;
-    } else if (b.status === 'COMPLETED') {
-      statusText = `<span class="inline-flex items-center gap-1.5 whitespace-nowrap text-sky-700 font-medium bg-sky-50 px-2.5 py-0.5 rounded-md border border-sky-200/80 text-xs">${Lucide.check} Hoàn thành</span>`;
-    } else if (b.status === 'PENDING') {
-      statusText = `<span class="inline-flex items-center gap-1.5 whitespace-nowrap text-amber-800 font-medium bg-amber-50 px-2.5 py-0.5 rounded-md border border-amber-200/80 text-xs">${Lucide.clock} Chờ duyệt</span>`;
-    } else if (b.status === 'REJECTED') {
-      statusText = `<span class="inline-flex items-center gap-1.5 whitespace-nowrap text-rose-700 font-medium bg-rose-50 px-2.5 py-0.5 rounded-md border border-rose-200/80 text-xs">${Lucide.x} Từ chối</span>`;
-    } else {
-      statusText = `<span class="inline-flex items-center gap-1.5 whitespace-nowrap text-slate-600 font-medium bg-slate-100 px-2.5 py-0.5 rounded-md border border-slate-200/80 text-xs">Đã hủy</span>`;
-    }
+    const statusText = this.renderStatusDot(b, isOverdue);
 
     const bStart = b.booking_date;
     const bEnd = b.end_date || b.booking_date;
@@ -4350,10 +3822,8 @@ const BookingUI = {
       eTime = tmp;
     }
     const timeStr = `${sTime} - ${eTime}`;
-    const [initSh, initSm] = sTime.split(':').map(Number);
-    const [initEh, initEm] = eTime.split(':').map(Number);
-    const initHrs = Math.max(0, (initEh + initEm / 60) - (initSh + initSm / 60));
-    const initIsOt = !isOff && initHrs > 8;
+    const initHrs = BookingData.calcWorkHours(sTime, eTime);
+    const initIsOt = !isOff && initHrs > 8.01;
     const initOtHours = (initHrs - 8).toFixed(1);
     const d1 = new Date(bStart + 'T00:00:00');
     const d2 = new Date(bEnd + 'T00:00:00');
@@ -4491,77 +3961,64 @@ const BookingUI = {
             </div>
           ` : ''}
 
-          ${b.notes ? `
-            <div class="px-4 py-3 sm:px-6 flex items-start gap-2.5 min-w-0">
-              <span class="text-slate-400 mt-0.5 flex-shrink-0">${Lucide.fileText}</span>
-              <div class="min-w-0 flex-1">
-                <span class="text-[11px] font-medium text-slate-400 block leading-tight">Ghi chú</span>
-                <p class="text-xs text-slate-700 leading-relaxed mt-0.5 whitespace-pre-wrap">${b.notes}</p>
+          ${(() => {
+            const cleanNotes = (b.notes || '').replace(/\n?•?\s*\[TĂNG CA \/ OT THỰC TẾ:[^\]]*\]/g, '').trim();
+            return cleanNotes ? `
+              <div class="px-4 py-3 sm:px-6 flex items-start gap-2.5 min-w-0">
+                <span class="text-slate-400 mt-0.5 flex-shrink-0">${Lucide.fileText}</span>
+                <div class="min-w-0 flex-1">
+                  <span class="text-[11px] font-medium text-slate-400 block leading-tight">Ghi chú</span>
+                  <p class="text-xs text-slate-700 leading-relaxed mt-0.5 whitespace-pre-wrap">${cleanNotes}</p>
+                </div>
               </div>
-            </div>
-          ` : ''}
+            ` : '';
+          })()}
         </div>
       </div>
     `;
 
-    // Render Context-Aware Action Footer (Balanced 2x2 Mobile, Clean Single-Row Desktop)
+    // Render Unified Single-Row Action Footer (No redundant Close button; modal header already has X)
     if (footer) {
       const editBtnHtml = canEditContent ? `
-        <button onclick="BookingUI.openEditBookingModal('${b.booking_id}')" type="button" class="h-10 sm:h-9 px-3.5 rounded-xl text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0">
+        <button onclick="BookingUI.openEditBookingModal('${b.booking_id}')" type="button" class="h-10 sm:h-9 px-3.5 rounded-xl text-xs font-medium bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0">
           ${Lucide.pencil} <span>Sửa</span>
         </button>
       ` : '';
 
-      const closeBtnHtml = `
-        <button onclick="BookingUI.closeDetailModal()" type="button" class="h-10 sm:h-9 px-3.5 rounded-xl text-xs font-medium bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 transition-colors cursor-pointer text-center whitespace-nowrap shrink-0">
-          Đóng
-        </button>
-      `;
-
-      const utilityPairHtml = `
-        <div class="grid ${editBtnHtml ? 'grid-cols-2' : 'grid-cols-1'} sm:flex sm:items-center gap-2 shrink-0 w-full sm:w-auto">
-          ${closeBtnHtml}
-          ${editBtnHtml}
-        </div>
-      `;
-
       if (b.status === 'PENDING') {
         const actionButtons = [];
+        if (editBtnHtml) actionButtons.push(editBtnHtml);
         if (canReject) {
           actionButtons.push(`
-            <button onclick="BookingUI.openRejectModal('${b.booking_id}', 'detail')" type="button" class="h-10 sm:h-9 px-3.5 rounded-xl text-xs font-medium bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0">
+            <button onclick="BookingUI.openRejectModal('${b.booking_id}', 'detail')" type="button" class="h-10 sm:h-9 px-3.5 rounded-xl text-xs font-medium bg-rose-50/80 hover:bg-rose-100/80 text-rose-600 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 flex-1 sm:flex-initial">
               ${Lucide.x} <span>Từ chối</span>
             </button>
           `);
         } else if (canCancel && isOwner) {
           actionButtons.push(`
-            <button onclick="BookingUI.handleCancelFromDetail('${b.booking_id}')" type="button" class="h-10 sm:h-9 px-3.5 rounded-xl text-xs font-medium bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0">
+            <button onclick="BookingUI.handleCancelFromDetail('${b.booking_id}')" type="button" class="h-10 sm:h-9 px-3.5 rounded-xl text-xs font-medium bg-rose-50/80 hover:bg-rose-100/80 text-rose-600 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 flex-1 sm:flex-initial">
               ${Lucide.x} <span>Hủy</span>
             </button>
           `);
         }
         if (canApprove) {
           actionButtons.push(`
-            <button onclick="BookingUI.handleApproveFromDetail('${b.booking_id}')" type="button" class="h-10 sm:h-9 px-4 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0">
+            <button onclick="BookingUI.handleApproveFromDetail('${b.booking_id}')" type="button" class="h-10 sm:h-9 px-4 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white shadow-2xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 flex-1 sm:flex-initial">
               ${Lucide.check} <span>Duyệt</span>
             </button>
           `);
         }
-        footer.innerHTML = `
-          <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 w-full">
-            ${utilityPairHtml}
-            ${actionButtons.length ? `
-              <div class="grid ${actionButtons.length > 1 ? 'grid-cols-2' : 'grid-cols-1'} sm:flex sm:items-center gap-2 sm:justify-end shrink-0 w-full sm:w-auto">
-                ${actionButtons.join('')}
-              </div>
-            ` : ''}
+        footer.innerHTML = actionButtons.length ? `
+          <div class="flex items-center justify-end gap-2 w-full">
+            ${actionButtons.join('')}
           </div>
-        `;
+        ` : '';
       } else if (b.status === 'APPROVED' || b.status === 'IN_PROGRESS') {
         const primaryActions = [];
+        if (editBtnHtml) primaryActions.push(editBtnHtml);
         if (b.status === 'APPROVED' && canStartShift && !isOverdue) {
           primaryActions.push(`
-            <button onclick="BookingUI.handleStartShift('${b.booking_id}')" type="button" class="h-10 sm:h-9 px-3.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0">
+            <button onclick="BookingUI.handleStartShift('${b.booking_id}')" type="button" class="h-10 sm:h-9 px-3.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-2xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 flex-1 sm:flex-initial">
               <span class="relative flex h-2 w-2 shrink-0">
                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
                 <span class="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
@@ -4572,30 +4029,24 @@ const BookingUI = {
         }
         if (canComplete) {
           primaryActions.push(`
-            <button onclick="BookingUI.handleCompleteBooking('${b.booking_id}')" type="button" class="h-10 sm:h-9 px-3.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${isOverdue ? 'ring-2 ring-emerald-400/50' : ''}">
+            <button onclick="BookingUI.handleCompleteBooking('${b.booking_id}')" type="button" class="h-10 sm:h-9 px-3.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-2xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 flex-1 sm:flex-initial ${isOverdue ? 'ring-2 ring-emerald-400/50' : ''}">
               <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
               <span>Hoàn thành</span>
             </button>
           `);
         }
 
-        const mobileGridCols = primaryActions.length >= 2 ? 'grid-cols-2' : 'grid-cols-1';
-        footer.innerHTML = `
-          <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 w-full">
-            ${utilityPairHtml}
-            ${primaryActions.length ? `
-              <div class="grid ${mobileGridCols} sm:flex sm:items-center sm:flex-nowrap gap-2 sm:justify-end shrink-0 w-full sm:w-auto">
-                ${primaryActions.join('')}
-              </div>
-            ` : ''}
+        footer.innerHTML = primaryActions.length ? `
+          <div class="flex items-center justify-end gap-2 w-full">
+            ${primaryActions.join('')}
           </div>
-        `;
+        ` : '';
       } else {
-        footer.innerHTML = `
+        footer.innerHTML = editBtnHtml ? `
           <div class="flex items-center justify-end w-full">
-            ${utilityPairHtml}
+            ${editBtnHtml}
           </div>
-        `;
+        ` : '';
       }
     }
 
@@ -4744,12 +4195,12 @@ const BookingUI = {
     if (badge && instructionText) {
       if (this.detailRangeStep === 1) {
         badge.textContent = 'Mốc thứ 2';
-        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-700 font-condensed border border-amber-200/80';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 font-mono border border-amber-200/80';
         instructionText.textContent = `Đã chọn: ${this.formatDateDisplay(startDateVal)}. Nhấp ngày thứ 2 để đặt task liên ngày, hoặc nhấp lại để xong.`;
         if (instructionDot) instructionDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0 animate-ping';
       } else {
         badge.textContent = '1 Lịch chọn dải ngày';
-        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-900 font-condensed border border-slate-200';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-900 font-mono border border-slate-200';
         instructionText.textContent = 'Nhấp 1 ngày để chọn task 1 ngày. Nhấp ngày thứ 2 để đặt task liên ngày.';
         if (instructionDot) instructionDot.className = 'w-1.5 h-1.5 rounded-full bg-slate-900 flex-shrink-0 animate-pulse';
       }
@@ -4769,7 +4220,7 @@ const BookingUI = {
       const dayStr = `${this.detailDpYear}-${String(this.detailDpMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const isToday = dayStr === todayStr;
 
-      let cellClass = 'py-1.5 text-center font-bold text-xs transition-all ';
+      let cellClass = 'py-1.5 text-center font-bold text-xs transition-colors ';
 
       if (this.detailRangeStep === 1) {
         const isStart = dayStr === startDateVal;
@@ -4777,9 +4228,9 @@ const BookingUI = {
         const isHoverEnd = this.detailHoverDate && dayStr === this.detailHoverDate && dayStr > startDateVal;
 
         if (isStart) {
-          cellClass += 'bg-slate-900 text-white font-extrabold shadow-xs cursor-pointer rounded-xl ring-2 ring-slate-400 ';
+          cellClass += 'bg-slate-900 text-white font-semibold shadow-xs cursor-pointer rounded-xl ring-2 ring-slate-400 ';
         } else if (isHoverEnd) {
-          cellClass += 'bg-slate-900 text-white font-extrabold shadow-xs cursor-pointer rounded-r-xl ';
+          cellClass += 'bg-slate-900 text-white font-semibold shadow-xs cursor-pointer rounded-r-xl ';
         } else if (isHover) {
           cellClass += 'bg-slate-100 text-slate-900 font-bold hover:bg-slate-200 cursor-pointer rounded-none ';
         } else {
@@ -4793,11 +4244,11 @@ const BookingUI = {
         const isInRange = startDateVal && endDateVal && dayStr > startDateVal && dayStr < endDateVal;
 
         if (isSingle) {
-          cellClass += 'bg-slate-900 text-white font-extrabold shadow-xs cursor-pointer rounded-xl ';
+          cellClass += 'bg-slate-900 text-white font-semibold shadow-xs cursor-pointer rounded-xl ';
         } else if (isStart) {
-          cellClass += 'bg-slate-900 text-white font-extrabold shadow-xs cursor-pointer rounded-l-xl rounded-r-none ';
+          cellClass += 'bg-slate-900 text-white font-semibold shadow-xs cursor-pointer rounded-l-xl rounded-r-none ';
         } else if (isEnd) {
-          cellClass += 'bg-slate-900 text-white font-extrabold shadow-xs cursor-pointer rounded-r-xl rounded-l-none ';
+          cellClass += 'bg-slate-900 text-white font-semibold shadow-xs cursor-pointer rounded-r-xl rounded-l-none ';
         } else if (isInRange) {
           cellClass += 'bg-slate-100 text-slate-900 font-bold hover:bg-slate-200 cursor-pointer rounded-none ';
         } else {
@@ -4939,7 +4390,7 @@ const BookingUI = {
       if (otContainer) otContainer.classList.add('hidden');
     } else if (hrs > 8) {
       const otHours = (hrs - 8).toFixed(1);
-      badge.className = 'text-[10px] font-extrabold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-300 flex items-center gap-1 animate-pulse';
+      badge.className = 'text-[10px] font-semibold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-300 flex items-center gap-1 animate-pulse';
       badge.innerHTML = `<span class="flex items-center gap-1"><svg class="w-3 h-3 text-amber-600 inline shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>${hrs.toFixed(1)}h</span> • <span class="text-amber-900 font-black">Tăng ca (+${otHours}h OT)</span>`;
       if (otContainer) otContainer.classList.remove('hidden');
     } else {
@@ -5214,7 +4665,7 @@ const BookingUI = {
           <label for="reject-reason-input" class="block text-xs font-medium text-slate-700 mb-1.5">
             Lý do từ chối <span class="text-rose-600">*</span>
           </label>
-          <textarea id="reject-reason-input" rows="3" placeholder="Nhập lý do từ chối..." class="w-full text-xs text-slate-800 bg-slate-50/80 focus:bg-white border border-slate-200/80 rounded-xl p-3 focus:border-rose-400 focus:ring-2 focus:ring-rose-500/15 outline-none transition-all resize-none"></textarea>
+          <textarea id="reject-reason-input" rows="3" placeholder="Nhập lý do từ chối..." class="w-full text-xs text-slate-800 bg-slate-50/80 focus:bg-white border border-slate-200/80 rounded-xl p-3 focus:border-rose-400 focus:ring-2 focus:ring-rose-500/15 outline-none transition-colors resize-none"></textarea>
           <p class="text-[11px] text-slate-400 mt-1">Gửi trực tiếp đến thông báo của người yêu cầu.</p>
         </div>
       </div>
@@ -5225,7 +4676,7 @@ const BookingUI = {
         <button onclick="${backAction}" type="button" class="h-10 sm:h-9 px-3.5 rounded-xl text-xs font-medium bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
           ${Lucide.arrowLeft} <span>Quay lại</span>
         </button>
-        <button onclick="BookingUI.confirmReject('${bookingId}')" type="button" class="h-10 sm:h-9 px-4 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white shadow-2xs flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap">
+        <button onclick="BookingUI.confirmReject('${bookingId}')" type="button" class="h-10 sm:h-9 px-4 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white shadow-2xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
           ${Lucide.x} <span>Từ chối</span>
         </button>
       </div>
@@ -5402,60 +4853,33 @@ const BookingUI = {
       const isActive = t.is_active;
 
       return `
-        <div class="p-4 hover:bg-slate-50/70 transition-colors space-y-2.5">
-          <div class="flex items-start justify-between gap-2.5">
-            <div class="flex items-center gap-3 min-w-0">
-              <img src="${t.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&h=120&q=80'}" alt="${t.name}" class="w-10 h-10 rounded-full object-cover flex-shrink-0">
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <h4 class="font-bold text-slate-900 text-sm leading-tight truncate">${t.name}</h4>
-                  <span class="text-[10px] font-semibold font-display text-slate-500 uppercase tracking-wider flex-shrink-0">${t.tech_id}</span>
-                </div>
-                <div class="flex items-center gap-2 mt-0.5 text-xs">
-                  ${t.phone ? `
-                    <a href="tel:${t.phone}" class="inline-flex items-center gap-1 font-semibold text-slate-600 hover:text-slate-900 font-condensed">
-                      <span>${t.phone}</span>
-                    </a>
-                    <span class="text-slate-300">•</span>
-                  ` : ''}
-                  <span class="font-semibold font-display text-slate-800">${assignedCount} task</span>
-                </div>
+        <div ${canManageTechs ? `onclick="BookingUI.openTechModal('${t.tech_id}')"` : ''} class="px-5 py-4 hover:bg-slate-50/70 active:bg-slate-100/70 transition-colors flex items-center justify-between gap-3 ${canManageTechs ? 'cursor-pointer' : ''}">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <img src="${t.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&h=120&q=80'}" alt="${t.name}" class="w-10 h-10 rounded-full object-cover flex-shrink-0">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <h4 class="font-semibold text-slate-900 text-sm leading-tight truncate">${t.name}</h4>
+                <span class="inline-flex items-center gap-1 text-[11px] font-medium shrink-0 ${isActive ? 'text-emerald-700' : 'text-slate-400'}">
+                  <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
+                  <span>${isActive ? 'Hoạt động' : 'Tạm dừng'}</span>
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500 truncate">
+                ${t.phone ? `
+                  <a href="tel:${t.phone}" onclick="event.stopPropagation()" class="font-mono text-slate-600 hover:text-slate-900">${t.phone}</a>
+                  <span class="text-slate-300">•</span>
+                ` : ''}
+                <span class="font-medium text-slate-700">${assignedCount} task</span>
+                ${skillsList.length > 0 ? `<span class="text-slate-300">•</span><span class="truncate text-slate-400">${skillsList.slice(0, 2).join(', ')}</span>` : ''}
               </div>
             </div>
-            ${canManageTechs ? `
-              <button type="button" onclick="BookingUI.toggleTechStatus('${t.tech_id}')" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer flex-shrink-0 ${isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
-                <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
-                <span>${isActive ? 'Hoạt động' : 'Tạm dừng'}</span>
-              </button>
-            ` : `
-              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium flex-shrink-0 ${isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
-                <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
-                <span>${isActive ? 'Hoạt động' : 'Tạm dừng'}</span>
-              </span>
-            `}
           </div>
 
-          <div class="flex items-center justify-between gap-2 pt-1">
-            <div class="flex flex-wrap gap-1 min-w-0 flex-1">
-              ${skillsList.length > 0 ? skillsList.map(s => `
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-700">${s}</span>
-              `).join('') : '<span class="text-[11px] text-slate-400">Đa nhiệm</span>'}
-            </div>
-            <div class="flex items-center gap-1.5 flex-shrink-0">
-              <a href="template-report.html?tech=${t.tech_id}" class="h-9 px-3 rounded-xl bg-slate-100/80 hover:bg-slate-100 text-slate-700 font-medium text-xs transition-colors flex items-center gap-1.5" title="Xem &amp; xuất báo cáo">
-                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                <span>Báo cáo</span>
-              </a>
-              ${canManageTechs ? `
-                <button type="button" onclick="BookingUI.openTechModal('${t.tech_id}')" class="h-9 px-3 rounded-xl bg-slate-100/80 hover:bg-slate-100 text-slate-700 font-medium text-xs transition-colors flex items-center gap-1 cursor-pointer">
-                  <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-                  <span>Sửa</span>
-                </button>
-                <button type="button" onclick="BookingUI.deleteTech('${t.tech_id}')" class="h-9 px-3 rounded-xl hover:bg-rose-50 text-rose-600 font-medium text-xs transition-colors flex items-center gap-1 cursor-pointer">
-                  <span>Xóa</span>
-                </button>
-              ` : ''}
-            </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <a href="template-report.html?tech=${t.tech_id}" onclick="event.stopPropagation()" class="w-8 h-8 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center transition-colors" title="Xem &amp; xuất báo cáo" aria-label="Báo cáo">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            </a>
+            ${canManageTechs ? Lucide.chevronRight : ''}
           </div>
         </div>
       `;
@@ -5507,16 +4931,15 @@ const BookingUI = {
             `}
           </td>
           <td class="py-3 px-4 text-right whitespace-nowrap">
-            <div class="flex items-center justify-end gap-1 lg:opacity-55 lg:group-hover:opacity-100 transition-opacity">
-              <a href="template-report.html?tech=${t.tech_id}" class="h-8 px-2.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-xs transition-colors inline-flex items-center gap-1.5" title="Xem &amp; xuất báo cáo">
-                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                <span>Báo cáo</span>
+            <div class="flex items-center justify-end gap-1.5 lg:opacity-70 lg:group-hover:opacity-100 transition-opacity">
+              <a href="template-report.html?tech=${t.tech_id}" class="w-8 h-8 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 text-slate-600 hover:text-slate-900 transition-colors inline-flex items-center justify-center" title="Xem &amp; xuất báo cáo" aria-label="Xem &amp; xuất báo cáo">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
               </a>
               ${canManageTechs ? `
-                <button type="button" onclick="BookingUI.openTechModal('${t.tech_id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer" title="Sửa thông tin">
+                <button type="button" onclick="BookingUI.openTechModal('${t.tech_id}')" class="w-8 h-8 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 text-slate-600 hover:text-slate-900 transition-colors inline-flex items-center justify-center cursor-pointer" title="Sửa thông tin" aria-label="Sửa thông tin">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                 </button>
-                <button type="button" onclick="BookingUI.deleteTech('${t.tech_id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer" title="Xóa kỹ sư">
+                <button type="button" onclick="BookingUI.deleteTech('${t.tech_id}')" class="w-8 h-8 rounded-xl bg-rose-50/80 hover:bg-rose-100/80 text-rose-600 transition-colors inline-flex items-center justify-center cursor-pointer" title="Xóa kỹ sư" aria-label="Xóa kỹ sư">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                 </button>
               ` : ''}
@@ -5649,8 +5072,16 @@ const BookingUI = {
         if (avatarInput) avatarInput.value = tech.avatar || '';
         if (avatarPreview) avatarPreview.src = tech.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&h=120&q=80';
         if (activeCheckbox) activeCheckbox.checked = tech.is_active;
+        const delWrap = document.getElementById('tech-modal-delete-wrap');
+        const delBtn = document.getElementById('btn-tech-modal-delete');
+        if (delWrap && delBtn) {
+          delWrap.classList.remove('hidden');
+          delBtn.onclick = () => { this.closeTechModal(); this.deleteTech(tech.tech_id); };
+        }
       }
     } else {
+      const delWrap = document.getElementById('tech-modal-delete-wrap');
+      if (delWrap) delWrap.classList.add('hidden');
       if (titleEl) titleEl.textContent = 'Thêm kỹ sư';
       if (submitTextEl) submitTextEl.textContent = 'Lưu Kỹ Sư';
       if (idInput) idInput.value = '';
@@ -5959,1555 +5390,7 @@ const BookingUI = {
     }
   },
 
-  // ==========================================
-  // USER & GRANULAR RBAC MANAGEMENT (UI CONTROLLER)
-  // ==========================================
-  userFilter: 'all',
-  userSearchQuery: '',
-  userReferrerFilter: 'all',
-  profileTargetEmail: null,
-
-  setReferrerFilter(refEmail) {
-    if (this.userReferrerFilter === refEmail) {
-      this.userReferrerFilter = 'all';
-    } else {
-      this.userReferrerFilter = refEmail;
-    }
-    if (this.pagination.users) this.pagination.users.page = 1;
-    this.renderUsers();
-  },
-
-  renderReferrers() {
-    const container = document.getElementById('referrers-chips-container');
-    if (!container) return;
-
-    const summary = BookingData.getReferrersSummary();
-    const isAll = this.userReferrerFilter === 'all';
-
-    let html = `
-      <button type="button" onclick="BookingUI.setReferrerFilter('all')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${isAll ? 'bg-slate-900 text-white shadow-2xs' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}">
-        Tất cả (${BookingData.users.length})
-      </button>
-    `;
-
-    summary.forEach(item => {
-      const u = item.referrer;
-      const isActive = this.userReferrerFilter.toLowerCase() === u.email.toLowerCase();
-      html += `
-        <button type="button" onclick="BookingUI.setReferrerFilter('${u.email}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${isActive ? 'bg-amber-500 text-slate-950 shadow-2xs font-extrabold' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}">
-          <span>${BookingData.cleanUserName(u.full_name)}</span>
-          <span class="px-1.5 py-0.2 rounded-full text-[9px] font-condensed ${isActive ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-600 font-bold'}">${item.count}</span>
-        </button>
-      `;
-    });
-
-    container.innerHTML = html;
-  },
-
-  renderUsers() {
-    const tbody = document.getElementById('user-table-tbody');
-    const countAll = document.getElementById('user-count-all');
-    const countAdmin = document.getElementById('user-count-admin');
-    const countApprover = document.getElementById('user-count-approver');
-    const countRequester = document.getElementById('user-count-requester');
-
-    const users = BookingData.users || [];
-    const admins = users.filter(u => u.role === 'admin');
-    const approvers = users.filter(u => u.role === 'approver');
-    const requesters = users.filter(u => u.role === 'requester');
-
-    if (countAll) countAll.textContent = users.length;
-    if (countAdmin) countAdmin.textContent = admins.length;
-    if (countApprover) countApprover.textContent = approvers.length;
-    if (countRequester) countRequester.textContent = requesters.length;
-
-    this.renderReferrers();
-
-    ['all', 'admin', 'approver', 'requester'].forEach(f => {
-      const btn = document.getElementById(`user-filter-${f}`);
-      if (!btn) return;
-      if (this.userFilter === f) {
-        btn.className = 'py-2.5 lg:py-3.5 text-xs font-semibold text-slate-900 border-b-2 border-slate-900 transition-all cursor-pointer whitespace-nowrap';
-      } else {
-        btn.className = 'py-2.5 lg:py-3.5 text-xs font-medium text-slate-500 hover:text-slate-900 border-b-2 border-transparent transition-all cursor-pointer whitespace-nowrap';
-      }
-    });
-
-    if (!tbody) return;
-
-    const q = (this.userSearchQuery || '').toLowerCase().trim();
-    const filtered = users.filter(u => {
-      if (this.userFilter !== 'all' && u.role !== this.userFilter) return false;
-      if (this.userReferrerFilter !== 'all') {
-        const refMatch = (u.referrer_email || '').toLowerCase() === this.userReferrerFilter.toLowerCase();
-        if (!refMatch) return false;
-      }
-      if (!q) return true;
-      const email = (u.email || '').toLowerCase();
-      const name = (u.full_name || '').toLowerCase();
-      const dept = (u.department || '').toLowerCase();
-      const refEmail = (u.referrer_email || '').toLowerCase();
-      return email.includes(q) || name.includes(q) || dept.includes(q) || refEmail.includes(q);
-    });
-
-    const mobileContainer = document.getElementById('user-mobile-cards-container');
-
-    if (filtered.length === 0) {
-      if (tbody) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="6" class="py-10 text-center text-slate-400">
-              <p class="text-xs font-bold text-slate-600">Không tìm thấy tài khoản người dùng nào</p>
-              <p class="text-[11px] text-slate-400 mt-1">Thử đổi bộ lọc hoặc thêm tài khoản mới.</p>
-            </td>
-          </tr>
-        `;
-      }
-      if (mobileContainer) {
-        mobileContainer.innerHTML = `
-          <div class="py-10 px-4 text-center text-slate-400">
-            <p class="text-xs font-bold text-slate-600">Không tìm thấy tài khoản người dùng nào</p>
-            <p class="text-[11px] text-slate-400 mt-1">Thử đổi bộ lọc hoặc thêm tài khoản mới.</p>
-          </div>
-        `;
-      }
-      const pagContainer = document.getElementById('user-pagination-container');
-      if (pagContainer) pagContainer.innerHTML = '';
-      return;
-    }
-
-    filtered.sort((a, b) => Number(b.role === 'admin') - Number(a.role === 'admin'));
-
-    const canManageUsers = BookingData.hasPermission('manage_users');
-    const canManagePerms = BookingData.hasPermission('manage_permissions');
-
-    const { page, pageSize } = this.pagination.users;
-    const totalPages = Math.ceil(filtered.length / pageSize) || 1;
-    const curPage = Math.min(Math.max(1, page), totalPages);
-    this.pagination.users.page = curPage;
-
-    const pagedUsers = filtered.slice((curPage - 1) * pageSize, curPage * pageSize);
-
-    // Build Mobile Divided Rows (Zero Card-in-Card)
-    const mobileRowsHtml = pagedUsers.map(u => {
-      const isSuper = u.role === 'admin';
-      const initials = (u.full_name || 'U').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-      const perms = u.permissions || BookingData.ROLE_PERMISSIONS[u.role] || [];
-      const totalPerms = BookingData.ALL_PERMISSIONS.length;
-
-      let roleBadge = '';
-      if (u.role === 'admin') {
-        roleBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-amber-50 text-amber-800">Admin cấp cao</span>`;
-      } else if (u.role === 'approver') {
-        roleBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-slate-100 text-slate-800">Người vận hành</span>`;
-      } else {
-        roleBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-slate-100 text-slate-600">Người dùng</span>`;
-      }
-
-      const cleanName = BookingData.cleanUserName(u.full_name);
-
-      return `
-        <div onclick="BookingUI.openUserDetail('${u.email}')" class="p-4 hover:bg-slate-50/70 transition-colors flex items-center justify-between gap-3 cursor-pointer">
-          <div class="flex items-center gap-3 min-w-0">
-            ${u.avatar ? `
-              <img src="${u.avatar}" alt="" class="w-10 h-10 rounded-full object-cover flex-shrink-0">
-            ` : `
-              <div class="w-10 h-10 rounded-full ${isSuper ? 'bg-amber-500 text-white' : (u.role === 'approver' ? 'bg-slate-100 text-slate-900' : 'bg-slate-200 text-slate-700')} font-bold text-xs flex items-center justify-center flex-shrink-0">
-                ${initials}
-              </div>
-            `}
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 flex-wrap">
-                <h4 class="font-bold text-slate-900 text-sm truncate leading-tight">${cleanName}</h4>
-                ${roleBadge}
-              </div>
-              <p class="text-[11px] text-slate-400 font-mono truncate mt-0.5">${u.email}</p>
-              <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
-                <span>${u.department || 'Phòng Dự án'}</span>
-                <span>•</span>
-                <span class="font-display font-semibold text-slate-800">${perms.length}/${totalPerms} quyền</span>
-              </div>
-            </div>
-          </div>
-          <svg class="w-4 h-4 text-slate-300 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-        </div>
-      `;
-    }).join('');
-
-    // Build Desktop Table Rows
-    const tableRowsHtml = pagedUsers.map(u => {
-      const isSuper = u.role === 'admin';
-      const initials = (u.full_name || 'U').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-      const perms = u.permissions || BookingData.ROLE_PERMISSIONS[u.role] || [];
-      const totalPerms = BookingData.ALL_PERMISSIONS.length;
-
-      let roleBadge = '';
-      if (u.role === 'admin') {
-        roleBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800">Admin cấp cao</span>`;
-      } else if (u.role === 'approver') {
-        roleBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-800">Người vận hành</span>`;
-      } else {
-        roleBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600">Người dùng</span>`;
-      }
-
-      const ref = BookingData.getReferrer(u);
-      let refDisplay = '';
-      if (isSuper) {
-        refDisplay = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-800">Gốc hệ thống</span>`;
-      } else if (ref) {
-        const refInitials = (ref.full_name || 'R').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-        refDisplay = `
-          <div class="flex items-center gap-2">
-            <div class="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-bold text-[9px] flex items-center justify-center flex-shrink-0">
-              ${refInitials}
-            </div>
-            <div class="min-w-0">
-              <p class="font-semibold text-slate-800 text-[11px] truncate leading-tight">${BookingData.cleanUserName(ref.full_name)}</p>
-              <p class="text-[10px] text-slate-500 font-mono truncate">${ref.email}</p>
-            </div>
-          </div>
-        `;
-      } else if (u.referrer_email) {
-        refDisplay = `<span class="text-[11px] font-mono text-slate-600 truncate">${u.referrer_email}</span>`;
-      } else {
-        refDisplay = `<span class="text-[10px] text-slate-400 italic">Chưa liên kết</span>`;
-      }
-
-      const cleanName = BookingData.cleanUserName(u.full_name);
-
-      return `
-        <tr onclick="BookingUI.openUserDetail('${u.email}')" class="hover:bg-slate-50/70 transition-colors cursor-pointer group">
-          <td class="py-3 px-4">
-            <div class="flex items-center gap-2.5">
-              ${u.avatar ? `
-                <img src="${u.avatar}" alt="" class="w-8 h-8 rounded-full object-cover flex-shrink-0">
-              ` : `
-                <div class="w-8 h-8 rounded-full ${isSuper ? 'bg-amber-500 text-white' : (u.role === 'approver' ? 'bg-slate-100 text-slate-900' : 'bg-slate-200 text-slate-700')} font-bold text-xs flex items-center justify-center flex-shrink-0">
-                  ${initials}
-                </div>
-              `}
-              <div class="min-w-0">
-                <p class="font-semibold text-slate-900 group-hover:text-slate-900 transition-colors truncate">${cleanName}</p>
-                <p class="text-[11px] text-slate-400 truncate font-mono">${u.email}</p>
-              </div>
-            </div>
-          </td>
-          <td class="py-3 px-3.5">${refDisplay}</td>
-          <td class="py-3 px-3.5 text-slate-700 font-medium">${u.department || 'Phòng Dự án'}</td>
-          <td class="py-3 px-3.5">${roleBadge}</td>
-          <td class="py-3 px-3.5">
-            <span class="text-xs font-semibold font-display tabular-nums ${perms.length === totalPerms ? 'text-amber-700' : 'text-slate-700'}">
-              ${perms.length}/${totalPerms} quyền
-            </span>
-          </td>
-          <td class="py-3 px-4 text-right whitespace-nowrap">
-            <div class="flex items-center justify-end gap-1 lg:opacity-55 lg:group-hover:opacity-100 transition-opacity">
-              ${canManagePerms ? `
-                <button type="button" onclick="event.stopPropagation(); BookingUI.openUserDetail('${u.email}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer flex items-center gap-1">
-                  <span>Phân quyền</span>
-                </button>
-              ` : ''}
-              ${canManageUsers && !isSuper ? `
-                <button type="button" onclick="event.stopPropagation(); BookingUI.deleteUser('${u.email}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer" title="Xóa tài khoản">
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                </button>
-              ` : ''}
-            </div>
-          </td>
-        </tr>
-      `;
-    }).join('');
-
-    if (tbody) tbody.innerHTML = tableRowsHtml;
-    if (mobileContainer) mobileContainer.innerHTML = mobileRowsHtml;
-
-    const pagContainer = document.getElementById('user-pagination-container');
-    if (pagContainer) {
-      pagContainer.innerHTML = this.renderPaginationHtml('users', filtered.length, curPage, pageSize);
-    }
-  },
-
-  setUserFilter(filter) {
-    this.userFilter = filter;
-    if (this.pagination.users) this.pagination.users.page = 1;
-    this.renderUsers();
-  },
-
-  filterUsers(query) {
-    this.userSearchQuery = query;
-    if (this.pagination.users) this.pagination.users.page = 1;
-    this.renderUsers();
-  },
-
-  renderReferrerSelectOptions(selectedEmail = '') {
-    this.renderDetailReferrerOptions(selectedEmail);
-  },
-
-  // ==========================================
-  // DEDICATED USER DETAIL PAGE CONTROLLER (NOT A MODAL)
-  // ==========================================
-  openUserDetail(email = null) {
-    if (!email) {
-      this.openUserAdd();
-      return;
-    }
-
-    if (!BookingData.hasPermission('manage_permissions') && !BookingData.hasPermission('manage_users')) {
-      Toast.show('Bạn không có quyền quản trị hoặc phân quyền người dùng!', 'error', 'Từ chối quyền');
-      return;
-    }
-
-    const listView = document.getElementById('users-list-view');
-    const detailView = document.getElementById('user-detail-view');
-    const addView = document.getElementById('user-add-view');
-    if (!detailView) return;
-
-    if (listView) listView.classList.add('hidden');
-    if (addView) addView.classList.add('hidden');
-    detailView.classList.remove('hidden');
-    this.syncHeaderBackButton();
-
-    const breadcrumbName = document.getElementById('user-detail-breadcrumb-name');
-    const pageTitle = document.getElementById('user-detail-page-title');
-    const isEditInput = document.getElementById('user-detail-is-edit');
-    const emailInput = document.getElementById('user-detail-email');
-    const emailHint = document.getElementById('user-detail-email-hint');
-    const nameInput = document.getElementById('user-detail-name');
-    const deptInput = document.getElementById('user-detail-dept');
-    const phoneInput = document.getElementById('user-detail-phone');
-    const passwordInput = document.getElementById('user-detail-password');
-    const passHint = document.getElementById('user-detail-pass-lock-hint');
-    const refLockHint = document.getElementById('user-detail-ref-lock-hint');
-    const avatarUrlInput = document.getElementById('user-detail-avatar-url');
-
-    // Identity Banner elements
-    const nameDisplay = document.getElementById('user-detail-name-display');
-    const emailDisplay = document.getElementById('user-detail-email-display');
-    const deptDisplay = document.getElementById('user-detail-dept-display');
-    const roleBadge = document.getElementById('user-detail-role-badge');
-    const superBadge = document.getElementById('user-detail-super-badge');
-
-    const callerIsAdmin = BookingData.isSuperAdmin();
-    let selectedRole = null;
-    let selectedPerms = [];
-
-    const user = BookingData.users.find(u => u.email.toLowerCase() === email.toLowerCase());
-    if (user) {
-      const cleanName = BookingData.cleanUserName(user.full_name);
-      if (breadcrumbName) breadcrumbName.textContent = cleanName;
-      if (pageTitle) pageTitle.textContent = `Phân quyền: ${cleanName}`;
-      const origEmailInput = document.getElementById('user-detail-original-email');
-      if (origEmailInput) origEmailInput.value = user.email;
-
-      if (emailInput) {
-        emailInput.value = user.email;
-        emailInput.readOnly = !callerIsAdmin;
-        emailInput.className = callerIsAdmin
-          ? 'w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 font-mono'
-          : 'w-full text-xs bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-slate-500 font-mono cursor-not-allowed';
-      }
-      if (emailHint) {
-        emailHint.textContent = callerIsAdmin
-          ? 'Admin cấp cao có quyền điều chỉnh địa chỉ email.'
-          : 'Chỉ Admin cấp cao mới có thể thay đổi địa chỉ email.';
-      }
-
-      if (nameInput) nameInput.value = cleanName;
-      if (deptInput) deptInput.value = user.department || '';
-      if (phoneInput) {
-        phoneInput.value = user.phone || '';
-        phoneInput.readOnly = !callerIsAdmin;
-        phoneInput.className = callerIsAdmin
-          ? 'w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400'
-          : 'w-full text-xs bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-slate-500 cursor-not-allowed';
-      }
-
-      if (passwordInput) {
-        passwordInput.value = '';
-        passwordInput.placeholder = callerIsAdmin ? 'Nhập mật khẩu mới nếu muốn đặt lại...' : 'Chỉ Admin được phép đặt mật khẩu';
-        passwordInput.disabled = !callerIsAdmin;
-        passwordInput.readOnly = !callerIsAdmin;
-        passwordInput.className = callerIsAdmin
-          ? 'w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 font-medium'
-          : 'w-full text-xs bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-slate-500 font-medium cursor-not-allowed';
-      }
-      if (passHint) passHint.classList.toggle('hidden', callerIsAdmin);
-
-      if (avatarUrlInput) avatarUrlInput.value = user.avatar || '';
-      this.previewDetailAvatar(user.avatar, cleanName);
-
-      this.renderDetailReferrerOptions(user.referrer_email || '');
-      const refSelect = document.getElementById('user-detail-referrer');
-      if (refSelect) refSelect.disabled = !callerIsAdmin;
-      if (refLockHint) refLockHint.classList.toggle('hidden', callerIsAdmin);
-
-      // Banner
-      if (nameDisplay) nameDisplay.textContent = cleanName;
-      if (emailDisplay) emailDisplay.textContent = user.email;
-      if (deptDisplay) deptDisplay.innerHTML = `<svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg> <span>Phòng Ban: ${user.department || 'Chưa cập nhật'}</span>`;
-      const isTargetSuper = Boolean(user.is_super_admin) || user.role === 'admin';
-      if (superBadge) {
-        superBadge.classList.toggle('hidden', !isTargetSuper);
-      }
-
-      let userRole = (user.role || '').toLowerCase().trim();
-      if (isTargetSuper) {
-        userRole = 'admin';
-      } else if (userRole === 'manager' || userRole === 'lead') {
-        userRole = 'approver';
-      } else if (userRole === 'super_admin' || userRole === 'root_admin') {
-        userRole = 'admin';
-      } else if (!['admin', 'approver', 'requester'].includes(userRole)) {
-        userRole = 'requester';
-      }
-      selectedRole = userRole;
-
-      if (roleBadge) {
-        roleBadge.textContent = BookingData.ROLE_LABELS[selectedRole] || selectedRole;
-        roleBadge.className = `px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${BookingData.ROLE_BADGES[selectedRole] || 'bg-slate-100 text-slate-700'}`;
-      }
-
-      // Parse permissions safely (handle JSON string, array, or fallback preset)
-      let permsList = user.permissions;
-      if (typeof permsList === 'string') {
-        try {
-          permsList = JSON.parse(permsList);
-        } catch (e) {
-          permsList = permsList.split(',').map(s => s.trim());
-        }
-      }
-      if (Array.isArray(permsList)) {
-        selectedPerms = [...permsList];
-      } else if (isTargetSuper) {
-        selectedPerms = [...BookingData.ROLE_PERMISSIONS.admin];
-      } else {
-        selectedPerms = [...(BookingData.ROLE_PERMISSIONS[selectedRole] || BookingData.ROLE_PERMISSIONS.requester)];
-      }
-
-      this.renderUserDetailBookings(user.email);
-    }
-
-    // Role radio selection
-    document.querySelectorAll('input[name="user-detail-role-radio"]').forEach(r => {
-      r.checked = (r.value === selectedRole);
-    });
-
-    // Render granular checkboxes
-    this.renderDetailPermCheckboxes(selectedPerms);
-    this.updateDetailPermCountBadge();
-
-    // Scroll to top of window
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  },
-
-  showUsersList() {
-    const listView = document.getElementById('users-list-view');
-    const detailView = document.getElementById('user-detail-view');
-    const addView = document.getElementById('user-add-view');
-    if (detailView) detailView.classList.add('hidden');
-    if (addView) addView.classList.add('hidden');
-    if (listView) listView.classList.remove('hidden');
-    this.syncHeaderBackButton();
-    this.renderUsers();
-    this.renderReferrers();
-  },
-
-  openUserModal(email = null) {
-    if (email) {
-      this.openUserDetail(email);
-    } else {
-      this.openUserAdd();
-    }
-  },
-
-  closeUserModal() {
-    this.showUsersList();
-  },
-
-  // ==========================================
-  // DEDICATED USER ADD PAGE CONTROLLER
-  // ==========================================
-  openUserAdd() {
-    if (!BookingData.hasPermission('manage_users')) {
-      Toast.show('Bạn không có quyền thêm mới người dùng!', 'error', 'Từ chối quyền');
-      return;
-    }
-
-    const listView = document.getElementById('users-list-view');
-    const detailView = document.getElementById('user-detail-view');
-    const addView = document.getElementById('user-add-view');
-    if (!addView) return;
-
-    if (listView) listView.classList.add('hidden');
-    if (detailView) detailView.classList.add('hidden');
-    addView.classList.remove('hidden');
-    this.syncHeaderBackButton();
-
-    // Reset form fields
-    const nameEl = document.getElementById('user-add-name');
-    const emailEl = document.getElementById('user-add-email');
-    const phoneEl = document.getElementById('user-add-phone');
-    const deptEl = document.getElementById('user-add-dept');
-    const passEl = document.getElementById('user-add-password');
-    const avatarEl = document.getElementById('user-add-avatar-url') || document.getElementById('user-add-avatar');
-
-    if (nameEl) nameEl.value = '';
-    if (emailEl) emailEl.value = '';
-    if (phoneEl) phoneEl.value = '';
-    if (deptEl) deptEl.value = '';
-    if (passEl) passEl.value = '';
-    if (avatarEl) avatarEl.value = '';
-
-    this.previewAddAvatar('', 'U');
-    this.renderAddReferrerOptions('');
-
-    // Default to requester role
-    const reqRadio = document.querySelector('input[name="user-add-role-radio"][value="requester"]');
-    if (reqRadio) reqRadio.checked = true;
-    this.onAddRolePresetChange('requester');
-
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  },
-
-  previewAddAvatar(url, fallbackName = 'U') {
-    const container = document.getElementById('user-add-avatar-container');
-    if (!container) return;
-    if (url && (url.startsWith('data:image') || url.startsWith('http://') || url.startsWith('https://'))) {
-      container.innerHTML = `<img src="${url}" alt="Avatar" class="w-full h-full object-cover">`;
-    } else {
-      const initial = (fallbackName || 'U').charAt(0).toUpperCase();
-      container.innerHTML = `<span class="text-slate-700 font-bold text-xl">${initial}</span>`;
-    }
-  },
-
-  renderAddReferrerOptions(selectedEmail = '') {
-    const select = document.getElementById('user-add-referrer');
-    if (!select) return;
-    const users = (BookingData.users || []).filter(u => u.email);
-    select.innerHTML = `
-      <option value="">-- Không có người giới thiệu (Tài khoản gốc) --</option>
-      ${users.map(u => `
-        <option value="${u.email}" ${u.email.toLowerCase() === (selectedEmail || '').toLowerCase() ? 'selected' : ''}>
-          ${BookingData.cleanUserName(u.full_name)} (${u.email})
-        </option>
-      `).join('')}
-    `;
-  },
-
-  onAddRolePresetChange(role) {
-    const presetPerms = BookingData.ROLE_PERMISSIONS[role] || [];
-    this.renderAddPermCheckboxes(presetPerms);
-    this.updateAddPermCountBadge();
-
-    // Update banner badge
-    const roleBadge = document.getElementById('user-add-role-badge');
-    if (roleBadge) {
-      roleBadge.textContent = BookingData.ROLE_LABELS[role] || role;
-      roleBadge.className = `px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${BookingData.ROLE_BADGES[role] || 'bg-slate-100 text-slate-700'}`;
-    }
-  },
-
-  renderAddPermCheckboxes(selectedKeys = []) {
-    const container = document.getElementById('user-add-perm-grid');
-    if (!container) return;
-
-    const groups = {};
-    BookingData.ALL_PERMISSIONS.forEach(p => {
-      if (!groups[p.group]) groups[p.group] = [];
-      groups[p.group].push(p);
-    });
-
-    container.innerHTML = Object.keys(groups).map(grpName => {
-      const perms = groups[grpName];
-      return `
-        <div class="py-3.5 first:pt-2 last:pb-0 space-y-2">
-          <p class="font-condensed text-xs font-extrabold uppercase tracking-wider text-slate-900 flex items-center justify-between">
-            <span>${grpName}</span>
-            <span class="text-[11px] text-slate-400 font-semibold">${perms.length} chức năng</span>
-          </p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            ${perms.map(p => {
-              const checked = selectedKeys.includes(p.key) ? 'checked' : '';
-              return `
-                <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 cursor-pointer text-xs transition-colors">
-                  <input type="checkbox" name="user-add-perm-checkbox" value="${p.key}" ${checked} onchange="BookingUI.updateAddPermCountBadge()" class="mt-0.5 w-4 h-4 rounded text-slate-900 focus:ring-slate-900 border-slate-300 cursor-pointer">
-                  <div class="min-w-0">
-                    <span class="font-semibold text-slate-900 block leading-tight">${p.label}</span>
-                    <span class="text-[10px] text-slate-400 block mt-0.5">${p.desc}</span>
-                  </div>
-                </label>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
-    }).join('');
-  },
-
-  toggleAllAddPermCheckboxes(checked) {
-    document.querySelectorAll('input[name="user-add-perm-checkbox"]').forEach(cb => {
-      cb.checked = checked;
-    });
-    this.updateAddPermCountBadge();
-  },
-
-  updateAddPermCountBadge() {
-    const total = BookingData.ALL_PERMISSIONS.length;
-    const checked = document.querySelectorAll('input[name="user-add-perm-checkbox"]:checked').length;
-    const badge = document.getElementById('user-add-perm-count-badge');
-    if (badge) {
-      badge.textContent = `${checked}/${total} quyền`;
-    }
-  },
-
-  async saveUserFromAdd() {
-    const email = document.getElementById('user-add-email')?.value.trim().toLowerCase();
-    const name = document.getElementById('user-add-name')?.value.trim();
-    const dept = document.getElementById('user-add-dept')?.value.trim();
-    const phone = document.getElementById('user-add-phone')?.value.trim();
-    const password = document.getElementById('user-add-password')?.value.trim() || '';
-    const referrerEmail = document.getElementById('user-add-referrer')?.value.trim().toLowerCase();
-    const avatarUrl = (document.getElementById('user-add-avatar-url') || document.getElementById('user-add-avatar'))?.value.trim();
-    const roleRadio = document.querySelector('input[name="user-add-role-radio"]:checked');
-    const role = roleRadio ? roleRadio.value : '';
-
-    if (!email || !name) {
-      Toast.show('Vui lòng điền đầy đủ Email và Họ tên!', 'error');
-      return;
-    }
-
-    if (!role) {
-      Toast.show('Vui lòng chọn 1 cấp bậc phân quyền cho tài khoản!', 'error');
-      return;
-    }
-
-    if (password && password.length < 6) {
-      Toast.show('Mật khẩu khởi tạo phải có ít nhất 6 ký tự!', 'error');
-      return;
-    }
-
-    // Collect checked permissions
-    const checkedPerms = [];
-    document.querySelectorAll('input[name="user-add-perm-checkbox"]:checked').forEach(cb => {
-      checkedPerms.push(cb.value);
-    });
-
-    const btnTop = document.getElementById('btn-user-add-top');
-    const btnBottom = document.getElementById('btn-user-add-bottom');
-    const btnTopText = document.getElementById('btn-user-add-top-text');
-    const btnBottomText = document.getElementById('btn-user-add-bottom-text');
-
-    if (btnTop) { btnTop.disabled = true; btnTop.classList.add('opacity-70', 'cursor-wait'); }
-    if (btnBottom) { btnBottom.disabled = true; btnBottom.classList.add('opacity-70', 'cursor-wait'); }
-    if (btnTopText) btnTopText.textContent = 'Đang tạo tài khoản...';
-    if (btnBottomText) btnBottomText.textContent = 'Đang tạo tài khoản...';
-
-    try {
-      const res = await BookingData.addUser({
-        email,
-        full_name: name,
-        department: dept,
-        phone,
-        password,
-        referrer_email: referrerEmail || '',
-        role,
-        permissions: checkedPerms,
-        avatar: avatarUrl || ''
-      });
-
-      if (res.success) {
-        if (res.passwordSet || password) {
-          Toast.show(
-            `Đã tạo tài khoản ${email} và kích hoạt đăng nhập trên Supabase Authentication!`,
-            'success',
-            'Tạo người dùng thành công'
-          );
-        } else {
-          Toast.show(
-            `Đã tạo tài khoản ${email} trên Authentication và gửi email mời đặt mật khẩu!`,
-            'success',
-            'Tạo người dùng thành công'
-          );
-        }
-        this.showUsersList();
-        if (window.App) App.updateUserBadge();
-        this.applyRolePermissions();
-      } else {
-        Toast.show(res.error || 'Không thể tạo người dùng.', 'error');
-      }
-    } finally {
-      if (btnTop) { btnTop.disabled = false; btnTop.classList.remove('opacity-70', 'cursor-wait'); }
-      if (btnBottom) { btnBottom.disabled = false; btnBottom.classList.remove('opacity-70', 'cursor-wait'); }
-      if (btnTopText) btnTopText.textContent = 'Tạo Tài Khoản Ngay';
-      if (btnBottomText) btnBottomText.textContent = 'Xác Nhận Tạo Người Dùng';
-    }
-  },
-
-  previewDetailAvatar(url, fallbackName = 'U') {
-    const container = document.getElementById('user-detail-avatar-container');
-    if (!container) return;
-    if (url && (url.startsWith('data:image') || url.startsWith('http://') || url.startsWith('https://'))) {
-      container.innerHTML = `<img src="${url}" alt="Avatar" class="w-full h-full object-cover block max-w-full max-h-full">`;
-    } else {
-      const initial = (fallbackName || 'U').charAt(0).toUpperCase();
-      container.innerHTML = `<span class="text-slate-700 font-bold text-xl">${initial}</span>`;
-    }
-  },
-
-  renderDetailReferrerOptions(selectedEmail = '') {
-    const select = document.getElementById('user-detail-referrer');
-    if (!select) return;
-    const users = (BookingData.users || []).filter(u => u.email);
-    select.innerHTML = `
-      <option value="">-- Không có người giới thiệu (Tài khoản gốc) --</option>
-      ${users.map(u => `
-        <option value="${u.email}" ${u.email.toLowerCase() === (selectedEmail || '').toLowerCase() ? 'selected' : ''}>
-          ${BookingData.cleanUserName(u.full_name)} (${u.email})
-        </option>
-      `).join('')}
-    `;
-  },
-
-  onDetailRolePresetChange(role) {
-    const presetPerms = BookingData.ROLE_PERMISSIONS[role] || [];
-    this.renderDetailPermCheckboxes(presetPerms);
-    this.updateDetailPermCountBadge();
-
-    // Update banner badge
-    const roleBadge = document.getElementById('user-detail-role-badge');
-    if (roleBadge) {
-      roleBadge.textContent = BookingData.ROLE_LABELS[role] || role;
-      roleBadge.className = `px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${BookingData.ROLE_BADGES[role] || 'bg-slate-100 text-slate-700'}`;
-    }
-  },
-
-  renderDetailPermCheckboxes(selectedKeys = []) {
-    const container = document.getElementById('user-detail-perm-grid');
-    if (!container) return;
-
-    const groups = {};
-    BookingData.ALL_PERMISSIONS.forEach(p => {
-      if (!groups[p.group]) groups[p.group] = [];
-      groups[p.group].push(p);
-    });
-
-    container.innerHTML = Object.keys(groups).map(grpName => {
-      const perms = groups[grpName];
-      return `
-        <div class="py-3.5 first:pt-2 last:pb-0 space-y-2">
-          <p class="font-condensed text-xs font-extrabold uppercase tracking-wider text-slate-900 flex items-center justify-between">
-            <span>${grpName}</span>
-            <span class="text-[11px] text-slate-400 font-semibold">${perms.length} chức năng</span>
-          </p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            ${perms.map(p => {
-              const checked = selectedKeys.includes(p.key) ? 'checked' : '';
-              return `
-                <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 cursor-pointer text-xs transition-colors">
-                  <input type="checkbox" name="user-detail-perm-checkbox" value="${p.key}" ${checked} onchange="BookingUI.updateDetailPermCountBadge()" class="mt-0.5 w-4 h-4 rounded text-slate-900 focus:ring-slate-900 border-slate-300 cursor-pointer">
-                  <div class="min-w-0">
-                    <span class="font-semibold text-slate-900 block leading-tight">${p.label}</span>
-                    <span class="text-[10px] text-slate-400 block mt-0.5">${p.desc}</span>
-                  </div>
-                </label>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
-    }).join('');
-  },
-
-  toggleAllDetailPermCheckboxes(checked) {
-    document.querySelectorAll('input[name="user-detail-perm-checkbox"]').forEach(cb => {
-      cb.checked = checked;
-    });
-    this.updateDetailPermCountBadge();
-  },
-
-  updateDetailPermCountBadge() {
-    const total = BookingData.ALL_PERMISSIONS.length;
-    const checked = document.querySelectorAll('input[name="user-detail-perm-checkbox"]:checked').length;
-    const badge = document.getElementById('user-detail-perm-count-badge');
-    if (badge) {
-      badge.textContent = `${checked}/${total} quyền`;
-    }
-  },
-
-  renderUserDetailBookings(email) {
-    const tbody = document.getElementById('user-detail-bookings-tbody') || document.getElementById('user-detail-booking-tbody');
-    const countBadge = document.getElementById('user-detail-booking-count');
-    if (!tbody) return;
-
-    if (!email) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="6" class="py-8 text-center text-slate-400 text-xs">
-            Tài khoản mới chưa có lịch sử task nào.
-          </td>
-        </tr>
-      `;
-      if (countBadge) countBadge.textContent = '0 đơn';
-      return;
-    }
-
-    const emailLower = email.toLowerCase().trim();
-    const bookings = (BookingData.bookings || []).filter(b =>
-      ((b.created_by || '').toLowerCase().trim() === emailLower) ||
-      ((b.requester_email || '').toLowerCase().trim() === emailLower)
-    );
-
-    if (countBadge) countBadge.textContent = `${bookings.length} đơn`;
-
-    if (bookings.length === 0) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="6" class="py-8 text-center">
-            <div class="flex flex-col items-center justify-center gap-2">
-              <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-              </div>
-              <p class="text-xs font-semibold text-slate-700">Chưa có task nào do người dùng này tạo</p>
-              <p class="text-[11px] text-slate-400">Tài khoản này chưa phát sinh yêu cầu hoặc task nào trên hệ thống.</p>
-            </div>
-          </td>
-        </tr>
-      `;
-      return;
-    }
-
-    tbody.innerHTML = bookings.map(b => {
-      const bTechId = b.tech_id || b.technician_id;
-      const tech = (BookingData.technicians || []).find(t => t.tech_id === bTechId || t.id === bTechId);
-      const bDate = b.booking_date || b.date;
-      const bId = b.booking_id || b.id || 'BK-xxx';
-      const isMulti = b.end_date && b.end_date !== bDate;
-      const dateText = isMulti ? `${bDate} → ${b.end_date}` : bDate;
-      const statusClass = BookingData.STATUS_CLASSES[b.status] || 'bg-slate-100 text-slate-600';
-      const statusLabel = BookingData.STATUS_LABELS[b.status] || b.status;
-
-      const techAvatarHtml = tech && tech.avatar
-        ? `<img src="${tech.avatar}" alt="${tech.name}" class="w-6 h-6 rounded-full object-cover flex-shrink-0 border border-slate-200 shadow-2xs">`
-        : `<span class="w-6 h-6 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-[10px] font-bold flex-shrink-0">${tech ? tech.name.slice(0, 1) : '?'}</span>`;
-
-      return `
-        <tr onclick="BookingUI.openDetailModal('${bId}')" class="hover:bg-slate-50/80 transition-colors cursor-pointer group">
-          <td class="py-2.5 px-3">
-            <span class="font-bold text-slate-900 font-condensed tracking-wide text-xs bg-slate-100 group-hover:bg-slate-100 group-hover:text-slate-900 px-2 py-0.5 rounded-md border border-slate-200/60 transition-colors">${bId}</span>
-          </td>
-          <td class="py-2.5 px-3">
-            <div class="font-bold text-slate-900 text-xs">${b.title || 'Task kỹ thuật'}</div>
-            ${b.location ? `<div class="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5"><svg class="w-3 h-3 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span class="truncate">${b.location}</span></div>` : ''}
-          </td>
-          <td class="py-2.5 px-3">
-            <div class="flex items-center gap-2">
-              ${techAvatarHtml}
-              <span class="font-medium text-slate-700 text-xs truncate">${tech ? tech.name : 'Chưa phân công'}</span>
-            </div>
-          <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600 font-medium">
-            <div>${dateText}</div>
-            <div class="text-[10px] text-slate-400 font-mono">${(b.start_time || '08:00').slice(0, 5)} - ${(b.end_time || '17:00').slice(0, 5)}</div>
-          </td>
-          <td class="py-2.5 px-3">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${statusClass}">
-              ${statusLabel}
-            </span>
-          </td>
-          <td class="py-2.5 px-3 text-right">
-            <button type="button" onclick="event.stopPropagation(); BookingUI.openDetailModal('${bId}')" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-900 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 hover:border-slate-400 transition-all cursor-pointer inline-flex items-center gap-1 shadow-2xs">
-              <span>Chi tiết</span>
-              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-            </button>
-          </td>
-        </tr>
-      `;
-    }).join('');
-  },
-
-  async saveUserFromDetail() {
-    const isEdit = document.getElementById('user-detail-is-edit')?.value === 'true';
-    const origEmail = document.getElementById('user-detail-original-email')?.value.trim().toLowerCase();
-    const email = document.getElementById('user-detail-email')?.value.trim().toLowerCase();
-    const name = document.getElementById('user-detail-name')?.value.trim();
-    const dept = document.getElementById('user-detail-dept')?.value.trim();
-    const phone = document.getElementById('user-detail-phone')?.value.trim();
-    const password = document.getElementById('user-detail-password')?.value.trim() || '';
-    const referrerEmail = document.getElementById('user-detail-referrer')?.value.trim().toLowerCase();
-    const avatarUrl = (document.getElementById('user-detail-avatar-url') || document.getElementById('user-detail-avatar'))?.value.trim();
-    const roleRadio = document.querySelector('input[name="user-detail-role-radio"]:checked');
-    const role = roleRadio ? roleRadio.value : '';
-
-    if (!email || !name) {
-      Toast.show('Vui lòng điền đầy đủ Email và Họ tên!', 'error');
-      return;
-    }
-
-    if (!role) {
-      Toast.show('Vui lòng chọn 1 cấp bậc phân quyền cho tài khoản!', 'error');
-      return;
-    }
-
-    if (password && password.length < 6) {
-      Toast.show('Mật khẩu phải có ít nhất 6 ký tự!', 'error');
-      return;
-    }
-
-    // Collect checked permissions
-    const checkedPerms = [];
-    document.querySelectorAll('input[name="user-detail-perm-checkbox"]:checked').forEach(cb => {
-      checkedPerms.push(cb.value);
-    });
-
-    if (window.SystemLoader) {
-      window.SystemLoader.show(
-        isEdit ? 'Đang lưu thông tin & phân quyền…' : 'Đang tạo tài khoản người dùng…',
-        'Đang đồng bộ Database & tài khoản Supabase Auth…'
-      );
-    }
-
-    try {
-      if (isEdit) {
-        const payload = {
-          full_name: name,
-          department: dept,
-          phone,
-          password,
-          role,
-          permissions: checkedPerms,
-          referrer_email: referrerEmail || ''
-        };
-        if (email && origEmail && email !== origEmail) {
-          payload.new_email = email;
-        }
-        if (avatarUrl) payload.avatar = avatarUrl;
-        const res = await BookingData.updateUser(origEmail || email, payload);
-        if (res.success) {
-          Toast.show(
-            password
-              ? `Đã cập nhật hồ sơ & đổi mật khẩu người dùng ${email} thành công!`
-              : `Đã cập nhật hồ sơ & phân quyền người dùng ${email} thành công!`,
-            'success'
-          );
-        } else {
-          Toast.show(res.error, 'error');
-          return;
-        }
-      } else {
-        const res = await BookingData.addUser({
-          email,
-          full_name: name,
-          department: dept,
-          phone,
-          password,
-          referrer_email: referrerEmail || '',
-          role,
-          permissions: checkedPerms,
-          avatar: avatarUrl || ''
-        });
-        if (res.success) {
-          Toast.show(`Đã thêm mới người dùng ${email}`, 'success');
-        } else {
-          Toast.show(res.error, 'error');
-          return;
-        }
-      }
-
-      this.showUsersList();
-      if (window.App) App.updateUserBadge();
-      this.applyRolePermissions();
-    } finally {
-      if (window.SystemLoader) window.SystemLoader.hide();
-    }
-  },
-
-  // Backward compatible methods
-  onUserRolePresetChange(role) {
-    this.onDetailRolePresetChange(role);
-  },
-
-  renderUserPermCheckboxes(selectedKeys = []) {
-    this.renderDetailPermCheckboxes(selectedKeys);
-  },
-
-  toggleAllPermCheckboxes(checked) {
-    this.toggleAllDetailPermCheckboxes(checked);
-  },
-
-  saveUser(e) {
-    if (e) e.preventDefault();
-    this.saveUserFromDetail();
-  },
-
-  async deleteUser(email) {
-    if (!confirm(`Bạn có chắc chắn muốn xóa tài khoản ${email} khỏi hệ thống? Tài khoản đăng nhập Supabase Auth cũng sẽ bị xóa.`)) {
-      return;
-    }
-    if (window.SystemLoader) {
-      window.SystemLoader.show('Đang xóa tài khoản người dùng…', 'Đang thu hồi quyền truy cập trên máy chủ…');
-    }
-    try {
-      const res = await BookingData.deleteUser(email);
-      if (res.success) {
-        Toast.show(`Đã xóa người dùng ${email} và thu hồi tài khoản đăng nhập.`, 'info');
-        this.renderUsers();
-      } else {
-        Toast.show(res.error, 'error');
-      }
-    } finally {
-      if (window.SystemLoader) window.SystemLoader.hide();
-    }
-  },
-
-  // ==========================================
-  // USER PROFILE & SECURITY MODAL CONTROLLER
-  // ==========================================
-  openProfileModal(targetEmail = null) {
-    const modal = document.getElementById('user-profile-modal');
-    if (!modal) return;
-
-    const callerIsAdmin = BookingData.isSuperAdmin();
-    const emailToLoad = (targetEmail && callerIsAdmin) ? targetEmail : (BookingData.currentUser?.email || '');
-    const user = BookingData.users.find(u => u.email.toLowerCase() === emailToLoad.toLowerCase()) || BookingData.currentUser;
-    if (!user) return;
-
-    this.profileTargetEmail = user.email;
-    const calendarPanel = document.getElementById('google-calendar-connect-panel');
-    const currentTech = BookingData.technicians.find(t => (t.email || '').toLowerCase() === (BookingData.currentUser?.email || '').toLowerCase());
-    if (calendarPanel) {
-      calendarPanel.classList.toggle('hidden', !currentTech || (targetEmail && callerIsAdmin && targetEmail.toLowerCase() !== (BookingData.currentUser?.email || '').toLowerCase()));
-      if (currentTech && !calendarPanel.classList.contains('hidden')) this.loadGoogleCalendarStatus();
-    }
-
-    const cleanName = BookingData.cleanUserName(user.full_name);
-
-    // Hero banner identity
-    const displayNameEl = document.getElementById('profile-display-name');
-    if (displayNameEl) displayNameEl.textContent = cleanName || user.full_name || 'Người dùng';
-
-    const displayEmailEl = document.getElementById('profile-display-email');
-    if (displayEmailEl) {
-      displayEmailEl.innerHTML = `
-        <svg class="w-3.5 h-3.5 text-accent-600 inline-block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <span>${user.email}</span>
-      `;
-    }
-
-    const displayRoleBadge = document.getElementById('profile-display-role-badge');
-    if (displayRoleBadge) {
-      const roleLabels = { admin: 'Quản Trị Viên', manager: 'Quản Lý', technician: 'Kỹ Sư', user: 'Thành Viên' };
-      displayRoleBadge.textContent = roleLabels[user.role] || (user.role || 'Thành Viên').toUpperCase();
-    }
-
-    // Avatar preview & input
-    const avatarInput = document.getElementById('profile-avatar-input');
-    if (avatarInput) avatarInput.value = user.avatar || '';
-    this.syncProfileAvatarInputState(user.avatar || '');
-    const fileInput = document.getElementById('profile-avatar-file-input');
-    if (fileInput) fileInput.value = '';
-    this.updateProfileAvatarPreview(user.avatar, cleanName);
-
-    // Hide URL field initially
-    const urlFieldWrap = document.getElementById('profile-avatar-url-field-wrap');
-    if (urlFieldWrap) urlFieldWrap.classList.add('hidden');
-
-    // Personal info
-    const nameInput = document.getElementById('profile-name-input');
-    const phoneInput = document.getElementById('profile-phone-input');
-    const deptInput = document.getElementById('profile-dept-input');
-    const emailInput = document.getElementById('profile-email-input');
-    const referrerInput = document.getElementById('profile-referrer-input');
-
-    if (nameInput) nameInput.value = cleanName || '';
-    if (phoneInput) phoneInput.value = user.phone || '';
-    if (deptInput) deptInput.value = user.department || '';
-    if (emailInput) emailInput.value = user.email || '';
-    if (referrerInput) {
-      referrerInput.value = user.referrer_email || '';
-    }
-
-    // Reset and collapse password accordion
-    const oldPassGroup = document.getElementById('profile-old-pass-group');
-    if (oldPassGroup) oldPassGroup.style.display = callerIsAdmin ? 'none' : 'block';
-    this.togglePasswordAccordion(false);
-
-    // Open full-screen modal & lock background scroll
-    document.body.classList.add('overflow-hidden');
-    if (window.App && App.openModalEl) App.openModalEl(modal);
-    else {
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-  },
-
-  closeProfileModal() {
-    const modal = document.getElementById('user-profile-modal');
-    if (modal) {
-      if (window.App && App.closeModalEl) {
-        App.closeModalEl(modal, () => document.body.classList.remove('overflow-hidden'));
-        return;
-      }
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-    document.body.classList.remove('overflow-hidden');
-  },
-
-  togglePasswordAccordion(forceState = null) {
-    const body = document.getElementById('profile-password-accordion-body');
-    const chevron = document.getElementById('profile-pass-chevron');
-    const toggleText = document.getElementById('profile-pass-toggle-text');
-    const subText = document.getElementById('profile-pass-accordion-sub');
-    if (!body) return;
-
-    const willOpen = forceState !== null ? forceState : body.classList.contains('hidden');
-
-    if (willOpen) {
-      body.classList.remove('hidden');
-      if (chevron) chevron.classList.add('rotate-180');
-      if (toggleText) toggleText.textContent = 'Thu gọn';
-      if (subText) subText.textContent = 'Nhập mật khẩu mới nếu muốn thay đổi thông tin xác thực';
-    } else {
-      body.classList.add('hidden');
-      if (chevron) chevron.classList.remove('rotate-180');
-      if (toggleText) toggleText.textContent = 'Đổi mật khẩu';
-      if (subText) subText.textContent = 'Nhấn để mở rộng nếu cần đổi mật khẩu đăng nhập';
-
-      // Clear password inputs when collapsed
-      const oldPass = document.getElementById('profile-old-password');
-      const newPass = document.getElementById('profile-new-password');
-      const confirmPass = document.getElementById('profile-confirm-password');
-      if (oldPass) oldPass.value = '';
-      if (newPass) newPass.value = '';
-      if (confirmPass) confirmPass.value = '';
-    }
-  },
-
-  toggleProfileAvatarUrlInput() {
-    const wrap = document.getElementById('profile-avatar-url-field-wrap');
-    if (!wrap) return;
-    const isHidden = wrap.classList.toggle('hidden');
-    if (!isHidden) {
-      const input = document.getElementById('profile-avatar-input');
-      if (input) input.focus();
-    }
-  },
-
-  async loadGoogleCalendarStatus() {
-    const client = window.SupabaseConfig?.getClient();
-    if (!client) return;
-    const { data, error } = await client.functions.invoke('google-calendar', { body: { action: 'status' } });
-    const status = document.getElementById('google-calendar-connect-status');
-    const connect = document.getElementById('google-calendar-connect-button');
-    const disconnect = document.getElementById('google-calendar-disconnect-button');
-    if (error || data?.error) { if (status) status.textContent = data?.error || 'Không tải được trạng thái kết nối.'; return; }
-    if (status) status.textContent = data.connected ? `Đã kết nối ${data.email || 'Google Calendar'}. Task đã duyệt sẽ được đồng bộ.` : 'Kết nối lịch cá nhân để tự đồng bộ task đã duyệt.';
-    connect?.classList.toggle('hidden', !!data.connected);
-    disconnect?.classList.toggle('hidden', !data.connected);
-  },
-
-  async connectGoogleCalendar() {
-    const client = window.SupabaseConfig?.getClient();
-    if (window.SystemLoader) {
-      window.SystemLoader.show('Đang kết nối Google Calendar…', 'Đang khởi tạo phiên xác thực Google OAuth…');
-    }
-    try {
-      const { data, error } = client ? await client.functions.invoke('google-calendar', { body: { action: 'connect' } }) : { error: true };
-      if (error || !data?.url) return Toast.show(data?.error || 'Chưa cấu hình Google OAuth trên máy chủ.', 'error');
-      window.location.assign(data.url);
-    } finally {
-      if (window.SystemLoader) window.SystemLoader.hide();
-    }
-  },
-
-  async disconnectGoogleCalendar() {
-    const client = window.SupabaseConfig?.getClient();
-    if (window.SystemLoader) {
-      window.SystemLoader.show('Đang ngắt kết nối Google Calendar…', 'Đang cập nhật trạng thái đồng bộ trên máy chủ…');
-    }
-    try {
-      const { data, error } = client ? await client.functions.invoke('google-calendar', { body: { action: 'disconnect' } }) : { error: true };
-      if (error || data?.error) return Toast.show(data?.error || 'Không thể ngắt kết nối.', 'error');
-      Toast.show('Đã ngắt kết nối Google Calendar.', 'success');
-      this.loadGoogleCalendarStatus();
-    } finally {
-      if (window.SystemLoader) window.SystemLoader.hide();
-    }
-  },
-
-  updateProfileAvatarPreview(url, name = '') {
-    const previewEl = document.getElementById('profile-avatar-preview');
-    if (!previewEl) return;
-    if (url && (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:image/'))) {
-      previewEl.innerHTML = `<img src="${url}" alt="Avatar" class="w-full h-full object-cover">`;
-    } else {
-      const initials = (name || BookingData.currentUser?.full_name || 'U').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-      previewEl.innerHTML = `<span>${initials}</span>`;
-    }
-  },
-
-  handleAvatarFileUpload(e) {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-
-    // Check size limit: Max 5MB raw image
-    const MAX_SIZE = 5 * 1024 * 1024;
-    if (file.size > MAX_SIZE) {
-      Toast.show(`Dung lượng ảnh gốc quá lớn (${(file.size / (1024 * 1024)).toFixed(1)} MB)! Vui lòng chọn ảnh nhỏ hơn 5MB.`, 'error');
-      e.target.value = '';
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = (uploadEvent) => {
-      const img = new Image();
-      img.onload = () => {
-        // Smart Canvas Resize & Center Square Crop (256x256)
-        const targetSize = 256;
-        const canvas = document.createElement('canvas');
-        canvas.width = targetSize;
-        canvas.height = targetSize;
-        const ctx = canvas.getContext('2d');
-
-        // Center square crop calculations (object-fit: cover)
-        const w = img.width;
-        const h = img.height;
-        let sWidth, sHeight, sx, sy;
-
-        if (w > h) {
-          sHeight = h;
-          sWidth = h;
-          sx = (w - h) / 2;
-          sy = 0;
-        } else {
-          sWidth = w;
-          sHeight = w;
-          sx = 0;
-          sy = (h - w) / 2;
-        }
-
-        ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, targetSize, targetSize);
-
-        // Export to optimized JPEG (quality 0.88 -> ~20KB)
-        const compressedBase64 = canvas.toDataURL('image/jpeg', 0.88);
-        const approxKb = (compressedBase64.length * 0.75 / 1024).toFixed(1);
-
-        const input = document.getElementById('profile-avatar-input');
-        if (input) input.value = compressedBase64;
-        this.syncProfileAvatarInputState(compressedBase64);
-        this.updateProfileAvatarPreview(compressedBase64);
-        Toast.show(`Đã nén và tối ưu ảnh avatar sắc nét (~${approxKb} KB)! Bấm "Lưu Thay Đổi" để hoàn tất.`, 'success');
-      };
-      img.onerror = () => {
-        Toast.show('Không thể xử lý định dạng ảnh này. Vui lòng chọn file PNG, JPG hoặc WebP!', 'error');
-      };
-      img.src = uploadEvent.target.result;
-    };
-    reader.onerror = () => {
-      Toast.show('Không thể đọc file ảnh, vui lòng thử lại!', 'error');
-    };
-    reader.readAsDataURL(file);
-  },
-
-  onProfileAvatarInput(url) {
-    this.syncProfileAvatarInputState(url);
-    this.updateProfileAvatarPreview(url);
-  },
-
-  syncProfileAvatarInputState(value) {
-    const wrapper = document.getElementById('profile-avatar-url-field-wrap');
-    const status = document.getElementById('profile-avatar-upload-status');
-    const isUploadedImage = (value || '').startsWith('data:image/');
-    wrapper?.classList.toggle('hidden', isUploadedImage);
-    status?.classList.toggle('hidden', !isUploadedImage);
-  },
-
-  selectProfilePresetAvatar(url) {
-    const input = document.getElementById('profile-avatar-input');
-    if (input) input.value = url;
-    this.syncProfileAvatarInputState(url);
-    this.updateProfileAvatarPreview(url);
-  },
-
-  clearProfileAvatar() {
-    const input = document.getElementById('profile-avatar-input');
-    if (input) input.value = '';
-    this.syncProfileAvatarInputState('');
-    const fileInput = document.getElementById('profile-avatar-file-input');
-    if (fileInput) fileInput.value = '';
-    this.updateProfileAvatarPreview('');
-  },
-
-  async saveUserProfile(e) {
-    if (e && e.preventDefault) e.preventDefault();
-    const email = this.profileTargetEmail || BookingData.currentUser?.email;
-    if (!email) return;
-
-    const name = document.getElementById('profile-name-input')?.value.trim();
-    const phone = document.getElementById('profile-phone-input')?.value.trim();
-    const dept = document.getElementById('profile-dept-input')?.value.trim();
-    const avatar = document.getElementById('profile-avatar-input')?.value.trim();
-
-    if (!name) {
-      Toast.show('Họ và tên không được để trống!', 'error');
-      return;
-    }
-
-    const payload = {
-      full_name: name,
-      phone,
-      department: dept,
-      avatar
-    };
-
-    // If admin edited email or referrer
-    if (BookingData.isSuperAdmin()) {
-      const emailInput = document.getElementById('profile-email-input');
-      const refInput = document.getElementById('profile-referrer-input');
-      if (emailInput && emailInput.value.trim()) payload.new_email = emailInput.value.trim().toLowerCase();
-      if (refInput && refInput.value !== undefined) payload.referrer_email = refInput.value.trim().toLowerCase();
-    }
-
-    // Password change check
-    const oldPass = document.getElementById('profile-old-password')?.value || '';
-    const newPass = document.getElementById('profile-new-password')?.value || '';
-    const confirmPass = document.getElementById('profile-confirm-password')?.value || '';
-
-    if (newPass) {
-      if (newPass.length < 6) {
-        Toast.show('Mật khẩu mới phải có tối thiểu 6 ký tự!', 'error');
-        return;
-      }
-      if (newPass !== confirmPass) {
-        Toast.show('Mật khẩu mới và xác nhận mật khẩu không trùng khớp!', 'error');
-        return;
-      }
-      payload.old_password = oldPass;
-      payload.new_password = newPass;
-    }
-
-    // UI Loading indicator on submit button + SystemLoader
-    const submitBtn = document.querySelector('#profile-form button[type="submit"]');
-    const origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
-    }
-    if (window.SystemLoader) {
-      window.SystemLoader.show('Đang lưu hồ sơ cá nhân…', 'Đang đồng bộ thông tin và bảo mật lên máy chủ…');
-    }
-
-    try {
-      const res = await BookingData.updateUserProfile(email, payload);
-      if (!res.success) {
-        Toast.show(res.error, 'error');
-        return;
-      }
-
-      Toast.show('Đã cập nhật ảnh đại diện & thông tin hồ sơ thành công!', 'success');
-      this.closeProfileModal();
-      this.renderUsers();
-      this.render(); // Re-render calendar, timeline, my-bookings & approval cards
-      if (window.App) {
-        App.updateUserBadge();
-        App.updateStats();
-      }
-    } catch (err) {
-      Toast.show('Có lỗi xảy ra khi lưu: ' + (err?.message || err), 'error');
-    } finally {
-      if (window.SystemLoader) window.SystemLoader.hide();
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
-        submitBtn.innerHTML = origBtnHtml;
-      }
-    }
-  },
-
-  // ==========================================
-  // FLOATING ROLE BUBBLE FOR ADMIN
-  // ==========================================
-  toggleRoleBubble(forceState = null) {
-    const menu = document.getElementById('admin-role-bubble-menu');
-    const chevron = document.getElementById('bubble-chevron');
-    if (!menu) return;
-
-    const willOpen = forceState !== null ? forceState : menu.classList.contains('hidden');
-    if (willOpen) {
-      menu.classList.remove('hidden');
-      if (chevron) chevron.classList.add('rotate-180');
-    } else {
-      menu.classList.add('hidden');
-      if (chevron) chevron.classList.remove('rotate-180');
-    }
-  },
-
-  // ==========================================
-  // GOOGLE SIGN-IN SYSTEM & SUPER ADMIN
-  // ==========================================
-  openGoogleLoginModal() {
-    const modal = document.getElementById('google-login-modal');
-    if (modal) {
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-  },
-
-  closeGoogleLoginModal() {
-    const modal = document.getElementById('google-login-modal');
-    if (modal) {
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-  },
-
-  async executeLogin(email, password) {
-    const result = await BookingData.loginWithEmailPassword(email, password);
-    if (!result.success) {
-      // Display error on Gatekeeper Login Screen
-      const gateErrBox = document.getElementById('gatekeeper-error-box');
-      const gateErrMsg = document.getElementById('gatekeeper-error-msg');
-      if (gateErrBox && gateErrMsg) {
-        gateErrMsg.textContent = result.message;
-        gateErrBox.classList.remove('hidden');
-      }
-
-      Toast.show(result.message, 'error', 'Từ Chối Đăng Nhập');
-      return false;
-    }
-
-    // Success: Hide errors and hide gatekeeper screen immediately
-    const gateErrBox = document.getElementById('gatekeeper-error-box');
-    if (gateErrBox) gateErrBox.classList.add('hidden');
-
-    const gatekeeper = document.getElementById('login-gatekeeper-screen');
-    if (gatekeeper) {
-      gatekeeper.classList.add('hidden');
-      gatekeeper.classList.remove('flex');
-      gatekeeper.style.display = 'none';
-      gatekeeper.style.pointerEvents = 'none';
-    }
-
-    const appLayout = document.getElementById('app-layout');
-    if (appLayout) {
-      appLayout.classList.remove('hidden');
-      appLayout.classList.add('flex');
-      appLayout.style.display = 'flex';
-    }
-
-    if (window.App) {
-      App.checkAuthGate();
-      App.updateUserBadge();
-      App.updateStats();
-    }
-    this.applyRolePermissions();
-    this.switchTab('timeline');
-    const authBadge = result.user?.auth_verified ? ' (Đã xác thực Supabase Auth)' : '';
-    Toast.show(`Đăng nhập thành công: ${result.user.full_name}${authBadge}`, 'success', 'K-Workspace');
-    return true;
-  },
-
-  async handleGatekeeperSubmit(event) {
-    if (event && event.preventDefault) event.preventDefault();
-    const emailInput = document.getElementById('gatekeeper-email-input');
-    const passInput = document.getElementById('gatekeeper-password-input');
-
-    const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
-    let password = passInput ? passInput.value.trim() : '';
-
-    if (!email) {
-      Toast.show('Vui lòng nhập địa chỉ email!', 'error');
-      if (emailInput) emailInput.focus();
-      return;
-    }
-    if (!password) {
-      Toast.show('Vui lòng nhập mật khẩu tài khoản!', 'error');
-      if (passInput) passInput.focus();
-      return;
-    }
-
-    await this.executeLogin(email, password);
-  },
-
-  async quickLogin(email, password = '') {
-    const emailInput = document.getElementById('gatekeeper-email-input');
-    const passInput = document.getElementById('gatekeeper-password-input');
-    if (emailInput) emailInput.value = email;
-    if (passInput) passInput.value = password;
-    if (!password) {
-      Toast.show('Vui lòng nhập mật khẩu!', 'info');
-      if (passInput) passInput.focus();
-      return;
-    }
-    await this.executeLogin(email, password);
-  },
-
-  togglePasswordVisibility(inputId = 'gatekeeper-password-input', iconId = 'gatekeeper-eye-icon') {
-    const input = document.getElementById(inputId);
-    const icon = document.getElementById(iconId);
-    if (!input) return;
-
-    if (input.type === 'password') {
-      input.type = 'text';
-      if (icon) {
-        icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/>';
-      }
-    } else {
-      input.type = 'password';
-      if (icon) {
-        icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>';
-      }
-    }
-  },
-
-  executeGatekeeperCustomLogin() {
-    this.handleGatekeeperSubmit();
-  },
-
-  async loginWithSupabaseGoogleOAuth() {
-    // 1. Check if running on local file:/// protocol
-    if (window.location.protocol === 'file:') {
-      const notice = 'Lưu ý: Google OAuth không thể chuyển hướng về giao thức mở file cục bộ (file:///). Bạn hãy nhập email Google vào ô trên để hệ thống xác thực trực tiếp với Database, hoặc mở dự án qua Live Server (http://localhost:5500).';
-      const gateErrBox = document.getElementById('gatekeeper-error-box');
-      const gateErrMsg = document.getElementById('gatekeeper-error-msg');
-      if (gateErrBox && gateErrMsg) {
-        gateErrMsg.textContent = notice;
-        gateErrBox.classList.remove('hidden');
-      }
-      Toast.show(notice, 'warning', 'Chế Độ Cục Bộ (file:///)');
-      const input = document.getElementById('gatekeeper-email-input');
-      if (input) input.focus();
-      return;
-    }
-
-    const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
-    if (client && client.auth) {
-      try {
-        const { error } = await client.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: window.location.origin + window.location.pathname
-          }
-        });
-        if (error) throw error;
-        return;
-      } catch (err) {
-        console.warn('OAuth redirect notice:', err);
-        const notice = 'Chưa cấu hình Google Provider trên Supabase Dashboard. Vui lòng nhập email Google vào ô trên để đăng nhập trực tiếp.';
-        const gateErrBox = document.getElementById('gatekeeper-error-box');
-        const gateErrMsg = document.getElementById('gatekeeper-error-msg');
-        if (gateErrBox && gateErrMsg) {
-          gateErrMsg.textContent = notice;
-          gateErrBox.classList.remove('hidden');
-        }
-        Toast.show(notice, 'error', 'Supabase Provider Notice');
-        const input = document.getElementById('gatekeeper-email-input');
-        if (input) input.focus();
-      }
-    } else {
-      const input = document.getElementById('gatekeeper-email-input');
-      if (input) input.focus();
-    }
-  },
+  // Users & RBAC methods extracted to booking.users.ui.js
 
   // ==========================================
   // EMAIL & GOOGLE CALENDAR CONFIGURATION CONTROLLER
@@ -7543,9 +5426,9 @@ const BookingUI = {
       const btn = document.getElementById(`tpl-tab-${k}`);
       if (btn) {
         if (k === key) {
-          btn.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition-all cursor-pointer';
+          btn.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition-colors cursor-pointer';
         } else {
-          btn.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+          btn.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer';
         }
       }
     });

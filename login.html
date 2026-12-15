@@ -93,96 +93,64 @@
     <div class="w-full max-w-md mx-auto my-auto py-4 sm:py-6">
 
       <!-- ==================================================== -->
-      <!-- VIEW 1: ĐĂNG NHẬP HỆ THỐNG (#login-workspace-view)    -->
+      <!-- VIEW 1: ĐĂNG NHẬP GOOGLE SSO (#login-workspace-view)  -->
       <!-- ==================================================== -->
       <div id="login-workspace-view">
         <!-- Headline & Subtitle -->
         <div class="mb-6 sm:mb-7">
-          <span class="font-condensed text-[11px] font-bold uppercase tracking-widest text-accent-600 block mb-1">Chào mừng trở lại</span>
+          <span class="font-condensed text-[11px] font-bold uppercase tracking-widest text-accent-600 block mb-1">Xác thực nội bộ</span>
           <h1 class="font-condensed text-2xl sm:text-3xl font-black text-slate-900 tracking-tight uppercase">
             Đăng Nhập Hệ Thống
           </h1>
-          <p class="text-xs text-slate-500 mt-1.5">
-            Nhập thông tin tài khoản được phân quyền để truy cập không gian làm việc.
+          <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+            Đăng nhập bằng tài khoản Google để vào không gian làm việc. Không cần mật khẩu.
           </p>
         </div>
 
-        <!-- Dynamic Error Box -->
-        <div id="login-error-box" class="hidden mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-left space-y-1 transition-all">
+        <!-- Verifying Whitelist Box -->
+        <div id="login-checking-box" class="hidden mb-5 p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center gap-3">
+          <svg class="w-4 h-4 animate-spin text-slate-700 flex-shrink-0" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+          <div>
+            <p class="text-xs font-semibold text-slate-900">Đang đối chiếu quyền truy cập...</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Hệ thống đang kiểm tra tài khoản Google của bạn.</p>
+          </div>
+        </div>
+
+        <!-- Dynamic Error / Access Denied Box -->
+        <div id="login-error-box" class="hidden mb-5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-left space-y-1.5 transition-all">
           <div class="flex items-center gap-2 text-rose-800">
             <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-            <p class="text-xs font-bold">Đăng nhập không thành công</p>
+            <p class="text-xs font-bold">Không có quyền truy cập</p>
           </div>
-          <p id="login-error-msg" class="text-[11px] text-rose-700 leading-normal pl-6">
-            Email hoặc mật khẩu không chính xác.
+          <p id="login-error-msg" class="text-[11px] text-rose-700 leading-relaxed pl-6">
+            Tài khoản Google này chưa được cấp quyền vào hệ thống.
+          </p>
+          <p class="text-[11px] text-rose-600/90 pl-6">
+            Vui lòng chọn tài khoản Google khác hoặc liên hệ Admin để cấp quyền cho email của bạn.
           </p>
         </div>
 
-        <!-- Login Form -->
-        <form id="standalone-login-form" onsubmit="handleStandaloneLogin(event)" class="space-y-4" autocomplete="on">
-
-          <!-- Email Input -->
-          <div class="group">
-            <label for="login-email-input" class="block text-xs font-bold text-slate-700 mb-1.5">
-              Email làm việc
-            </label>
-            <div class="relative">
-              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-accent-600 transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"/></svg>
-              </div>
-              <input id="login-email-input"
-                     type="email"
-                     name="email"
-                     required
-                     autofocus
-                     autocomplete="username"
-                     spellcheck="false"
-                     autocapitalize="none"
-                     value=""
-                     placeholder="name@phucsinh.com"
-                     class="w-full text-xs bg-slate-50/70 hover:bg-slate-50 focus:bg-white border border-slate-200/90 focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 rounded-xl pl-10 pr-3.5 py-3.5 text-slate-900 placeholder:text-slate-400 font-medium transition-all">
-            </div>
-          </div>
-
-          <!-- Password Input -->
-          <div class="group">
-            <div class="flex items-center justify-between mb-1.5">
-              <label for="login-password-input" class="block text-xs font-bold text-slate-700">Mật khẩu</label>
-              <button type="button" onclick="openForgotPasswordView()" class="text-[11px] font-bold text-accent-600 hover:text-accent-700 hover:underline cursor-pointer transition-colors">
-                Quên mật khẩu?
-              </button>
-            </div>
-            <div class="relative">
-              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-accent-600 transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-              </div>
-              <input id="login-password-input"
-                     type="password"
-                     name="password"
-                     required
-                     autocomplete="current-password"
-                     value=""
-                     placeholder="••••••••"
-                     class="w-full text-xs bg-slate-50/70 hover:bg-slate-50 focus:bg-white border border-slate-200/90 focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 rounded-xl pl-10 pr-10 py-3.5 text-slate-900 placeholder:text-slate-400 font-medium transition-all">
-              <button type="button"
-                      onclick="togglePassword()"
-                      class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer transition-colors"
-                      title="Ẩn/Hiện mật khẩu"
-                      aria-label="Ẩn hoặc hiện mật khẩu">
-                <svg id="login-eye-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <!-- Submit Button (Phúc Sinh Corporate Navy) -->
-          <button id="login-submit-btn"
-                  type="submit"
-                  class="w-full mt-2 py-3.5 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 active:scale-[0.99] text-white font-condensed font-bold uppercase tracking-wider text-sm shadow-xs hover:shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer">
-            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
-            <span>Đăng Nhập Hệ Thống</span>
+        <!-- Google Sign-In Action -->
+        <div class="space-y-4">
+          <button id="google-login-btn"
+                  type="button"
+                  onclick="handleGoogleLogin()"
+                  class="w-full min-h-[48px] py-3.5 px-5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 active:bg-slate-100 active:scale-[0.99] text-slate-900 font-semibold text-sm shadow-2xs hover:shadow-xs flex items-center justify-center gap-3 transition-all cursor-pointer">
+            <svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+            </svg>
+            <span>Tiếp tục với Google</span>
           </button>
+
+          <p class="text-[11px] text-slate-400 text-center leading-relaxed">
+            Hệ thống tự động đối chiếu email Google với danh sách tài khoản được phân quyền.
+          </p>
 
           <!-- Divider & Link Lịch Trực Công Khai -->
           <div class="relative my-4 flex items-center justify-center">
@@ -191,7 +159,7 @@
           </div>
 
           <a href="public-reports.html"
-             class="w-full py-3 px-4 rounded-xl border border-slate-200 hover:border-slate-400 bg-slate-50/70 hover:bg-slate-100 text-slate-700 hover:text-slate-900 text-xs font-bold transition-all flex items-center justify-center gap-2 group cursor-pointer shadow-2xs">
+             class="w-full min-h-[44px] py-3 px-4 rounded-xl border border-slate-200 hover:border-slate-400 bg-slate-50/70 hover:bg-slate-100 text-slate-700 hover:text-slate-900 text-xs font-bold transition-all flex items-center justify-center gap-2 group cursor-pointer shadow-2xs">
             <svg class="w-4 h-4 text-slate-400 group-hover:text-slate-900 transition-colors flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
             </svg>
@@ -200,60 +168,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
             </svg>
           </a>
-
-        </form>
-      </div>
-
-      <!-- ==================================================== -->
-      <!-- VIEW 2: KHÔI PHỤC MẬT KHẨU RIÊNG BIỆT (#forgot-password-view) -->
-      <!-- ==================================================== -->
-      <div id="forgot-password-view" class="hidden">
-        <button type="button" onclick="closeForgotPasswordView()" class="mb-5 inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-brand-600 transition-colors cursor-pointer">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-          <span>Quay lại đăng nhập</span>
-        </button>
-
-        <div class="mb-6">
-          <span class="font-condensed text-[11px] font-bold uppercase tracking-widest text-accent-600 block mb-1">Hỗ trợ bảo mật tài khoản</span>
-          <h2 class="font-condensed text-2xl sm:text-3xl font-black text-slate-900 tracking-tight uppercase">
-            Quên Mật Khẩu?
-          </h2>
-          <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-            Nhập địa chỉ email tài khoản của bạn vào ô bên dưới. Hệ thống sẽ gửi liên kết đặt lại mật khẩu mới trực tiếp vào hộp thư.
-          </p>
         </div>
-
-        <form id="forgot-password-form" onsubmit="handleForgotPasswordSubmit(event)" class="space-y-4">
-          <div class="group">
-            <label for="forgot-email-input" class="block text-xs font-bold text-slate-700 mb-1.5">
-              Email nhận liên kết khôi phục
-            </label>
-            <div class="relative">
-              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-accent-600 transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-              </div>
-              <input id="forgot-email-input"
-                     type="email"
-                     name="recovery_email"
-                     required
-                     autocomplete="email"
-                     spellcheck="false"
-                     autocapitalize="none"
-                     value=""
-                     placeholder="Nhập email công việc của bạn (vd: name@phucsinh.com)"
-                     class="w-full text-xs bg-slate-50/70 hover:bg-slate-50 focus:bg-white border border-slate-200/90 focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 rounded-xl pl-10 pr-3.5 py-3.5 text-slate-900 placeholder:text-slate-400 font-medium transition-all">
-            </div>
-          </div>
-
-          <p id="password-reset-message" role="status" aria-live="polite" class="hidden rounded-xl border px-3.5 py-2.5 text-xs font-medium leading-relaxed break-words"></p>
-
-          <button id="forgot-submit-btn"
-                  type="submit"
-                  class="w-full py-3.5 px-5 rounded-xl bg-accent-600 hover:bg-accent-700 active:bg-accent-800 text-white font-condensed font-bold uppercase tracking-wider text-sm shadow-xs hover:shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer">
-            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-            <span>Gửi Liên Kết Đặt Lại Mật Khẩu</span>
-          </button>
-        </form>
       </div>
 
     </div>
@@ -272,240 +187,160 @@
 
   <!-- Scripts Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/js/core/supabase.js?v=20261109.1900"></script>
-  <script src="assets/js/core/toast.js?v=20261109.1900"></script>
-  <script src="assets/js/modules/booking/booking.data.js?v=20261109.1900"></script>
+  <script src="assets/js/core/supabase.js?v=20261208.1520"></script>
+  <script src="assets/js/core/toast.js?v=20261208.1520"></script>
+  <script src="assets/js/modules/booking/booking.data.js?v=20261208.1520"></script>
 
   <script>
-    // Initialize Toast
     if (window.Toast) Toast.init();
 
-    // Check if already authenticated -> go to app (unless user has logged out)
+    function clearLocalAuthStorage() {
+      localStorage.removeItem('k_workspace_session');
+      localStorage.removeItem('kcoffee_current_email');
+      localStorage.removeItem('kcoffee_current_role');
+      Object.keys(localStorage).forEach((key) => {
+        if (key.startsWith('sb-') && key.endsWith('-auth-token')) {
+          localStorage.removeItem(key);
+        }
+      });
+    }
+
+    function showLoginError(message) {
+      const errBox = document.getElementById('login-error-box');
+      const errMsg = document.getElementById('login-error-msg');
+      if (errBox && errMsg) {
+        errMsg.textContent = message || 'Tài khoản Google này chưa được cấp quyền vào hệ thống.';
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    function setCheckingState(checking) {
+      const box = document.getElementById('login-checking-box');
+      const btn = document.getElementById('google-login-btn');
+      if (box) box.classList.toggle('hidden', !checking);
+      if (btn) btn.disabled = checking;
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
       const isExplicitlyLoggedOut =
         localStorage.getItem('k_workspace_logged_out') === 'true' ||
-        new URLSearchParams(window.location.search).get('logged_out') === '1';
+        urlParams.get('logged_out') === '1';
 
       const client = window.SupabaseConfig?.getClient();
 
       if (isExplicitlyLoggedOut) {
-        // Enforce full logout: purge all local session tokens and revoke Supabase auth session
         localStorage.setItem('k_workspace_logged_out', 'true');
-        localStorage.removeItem('k_workspace_session');
-        localStorage.removeItem('kcoffee_current_email');
-        localStorage.removeItem('kcoffee_current_role');
-        Object.keys(localStorage).forEach((key) => {
-          if (key.startsWith('sb-') && key.endsWith('-auth-token')) {
-            localStorage.removeItem(key);
-          }
-        });
+        clearLocalAuthStorage();
         if (client?.auth) {
-          try {
-            await client.auth.signOut();
-          } catch (_) {}
+          try { await client.auth.signOut(); } catch (_) {}
         }
         if (window.history && window.history.replaceState) {
           window.history.replaceState(null, document.title, window.location.pathname);
         }
-        return; // Stay on login screen!
+        return;
       }
 
-      const recoveryFromUrl = new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
+      const loginHintParam = (urlParams.get('login_hint') || '').trim();
+      const oauthError = urlParams.get('error_description') || hashParams.get('error_description') || urlParams.get('error') || hashParams.get('error');
+      const oauthErrorCode = urlParams.get('error') || hashParams.get('error') || '';
+      if (oauthError) {
+        // Nếu lỗi đến từ silent SSO (interaction_required / login_required / consent_required), fallback êm về nút đăng nhập
+        const isSilentPromptErr = /interaction_required|login_required|consent_required|account_selection_required/i.test(`${oauthErrorCode} ${oauthError}`);
+        if (!isSilentPromptErr) {
+          showLoginError(decodeURIComponent(oauthError));
+        }
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, document.title, window.location.pathname);
+        }
+        return;
+      }
+
       if (client?.auth) {
-        const { data: { session } = {} } = await client.auth.getSession();
-        if (session?.user) {
-          if (recoveryFromUrl) {
-            sessionStorage.setItem('k_password_recovery', '1');
-          }
-          const result = await BookingData.establishAuthenticatedUser(session.user);
-          if (result?.success) {
-            window.location.replace('index.html');
+        try {
+          const { data: { session } = {} } = await client.auth.getSession();
+          if (session?.user) {
+            try { sessionStorage.removeItem('k_workspace_silent_sso_attempted'); } catch (_) {}
+            setCheckingState(true);
+            const result = await BookingData.establishAuthenticatedUser(session.user);
+            if (result?.success) {
+              localStorage.removeItem('k_workspace_logged_out');
+              window.location.replace('index.html');
+              return;
+            }
+            // Không có trong danh sách cấp quyền -> signOut ngay và giữ ở trang login
+            await client.auth.signOut();
+            clearLocalAuthStorage();
+            if (window.history && window.history.replaceState) {
+              window.history.replaceState(null, document.title, window.location.pathname);
+            }
+            setCheckingState(false);
+            showLoginError(result?.message || `Tài khoản Google "${session.user.email || ''}" chưa được cấp quyền truy cập hệ thống.`);
             return;
           }
+        } catch (err) {
+          setCheckingState(false);
+          showLoginError(err?.message || 'Không thể kiểm tra phiên đăng nhập Google.');
         }
       }
+
       if (window.BookingData && BookingData.isAuthenticated()) {
         window.location.replace('index.html');
+        return;
+      }
+
+      // Silent SSO khi đi từ trang đối tác có gắn ?login_hint=email@company.com (dùng chung Google Client ID)
+      if (loginHintParam && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginHintParam)) {
+        const lastAttempt = (() => {
+          try { return sessionStorage.getItem('k_workspace_silent_sso_attempted') || ''; } catch (_) { return ''; }
+        })();
+        if (lastAttempt.toLowerCase() !== loginHintParam.toLowerCase()) {
+          try { sessionStorage.setItem('k_workspace_silent_sso_attempted', loginHintParam); } catch (_) {}
+          setCheckingState(true);
+          try {
+            const redirectUrl = new URL('login.html', window.location.href).href;
+            const { error } = await BookingData.signInWithGoogleOAuth(redirectUrl, {
+              prompt: 'none',
+              loginHint: loginHintParam
+            });
+            if (error) throw error;
+            return;
+          } catch (_) {
+            setCheckingState(false);
+          }
+        }
       }
     });
 
-    function togglePassword() {
-      const input = document.getElementById('login-password-input');
-      const icon = document.getElementById('login-eye-icon');
-      if (!input) return;
-      if (input.type === 'password') {
-        input.type = 'text';
-        if (icon) {
-          icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/>';
-        }
-      } else {
-        input.type = 'password';
-        if (icon) {
-          icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>';
-        }
-      }
-    }
-
-    function openForgotPasswordView() {
-      const loginView = document.getElementById('login-workspace-view');
-      const forgotView = document.getElementById('forgot-password-view');
-      const loginEmail = document.getElementById('login-email-input')?.value.trim() || '';
-      const forgotEmailInput = document.getElementById('forgot-email-input');
-      const message = document.getElementById('password-reset-message');
-
-      if (loginView) loginView.classList.add('hidden');
-      if (forgotView) forgotView.classList.remove('hidden');
-      if (message) message.classList.add('hidden');
-
-      if (forgotEmailInput) {
-        if (!forgotEmailInput.value && loginEmail) {
-          forgotEmailInput.value = loginEmail;
-        }
-        setTimeout(() => forgotEmailInput.focus(), 50);
-      }
-    }
-
-    function closeForgotPasswordView() {
-      const loginView = document.getElementById('login-workspace-view');
-      const forgotView = document.getElementById('forgot-password-view');
-      if (forgotView) forgotView.classList.add('hidden');
-      if (loginView) loginView.classList.remove('hidden');
-      document.getElementById('login-email-input')?.focus();
-    }
-
-    async function handleForgotPasswordSubmit(event) {
-      if (event && event.preventDefault) event.preventDefault();
-      await requestPasswordReset();
-    }
-
-    async function requestPasswordReset() {
-      const forgotInput = document.getElementById('forgot-email-input');
-      const email = (forgotInput?.value || '').trim().toLowerCase();
-      const message = document.getElementById('password-reset-message');
-      const btn = document.getElementById('forgot-submit-btn');
-
-      const showMessage = (text, tone = 'info') => {
-        if (!message) return;
-        const colors = {
-          info: 'border-slate-200 bg-slate-50 text-slate-700',
-          success: 'border-accent-200 bg-accent-50 text-accent-700',
-          warning: 'border-amber-200 bg-amber-50 text-amber-800',
-          error: 'border-rose-200 bg-rose-50 text-rose-800'
-        };
-        message.textContent = text;
-        message.className = `block rounded-xl border px-3.5 py-2.5 text-xs font-medium leading-relaxed break-words ${colors[tone] || colors.info}`;
-      };
-
-      if (!email) {
-        showMessage('Vui lòng nhập địa chỉ email tài khoản cần đặt lại mật khẩu.', 'warning');
-        forgotInput?.focus();
-        return;
-      }
-
-      const client = window.SupabaseConfig?.getClient();
-      if (!client?.auth) {
-        showMessage('Dịch vụ xác thực hiện không khả dụng. Vui lòng thử lại sau.', 'error');
-        return;
-      }
-
-      const isLocalOrFile =
-        window.location.protocol === 'file:' ||
-        window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1';
-      const redirectTo = isLocalOrFile
-        ? 'https://vutranpk.github.io/booking/reset-password.html'
-        : new URL('reset-password.html', window.location.href).href;
-
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = `<svg class="w-4 h-4 animate-spin flex-shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg><span>Đang gửi liên kết...</span>`;
-      }
-      showMessage('Đang gửi yêu cầu đặt lại mật khẩu…', 'info');
-      if (window.SystemLoader) {
-        window.SystemLoader.show('Đang gửi liên kết khôi phục…', `Đang kết nối máy chủ xác thực cho ${email}…`);
-      }
-
-      try {
-        const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
-        if (error) {
-          const isRateLimit = /rate limit|429/i.test(error.message || '');
-          showMessage(
-            isRateLimit
-              ? 'Tạm vượt giới hạn gửi email. Hãy thử lại sau ít phút hoặc liên hệ quản trị viên.'
-              : `Chưa gửi được yêu cầu (${error.message || 'Lỗi cấu hình Auth'}). Vui lòng thử lại.`,
-            'error'
-          );
-        } else {
-          showMessage(`Đã gửi liên kết đặt lại mật khẩu tới ${email}. Vui lòng kiểm tra Hộp thư đến và mục Thư rác (Spam).`, 'success');
-        }
-      } finally {
-        if (window.SystemLoader) window.SystemLoader.hide();
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = `<svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg><span>Gửi Liên Kết Đặt Lại Mật Khẩu</span>`;
-        }
-      }
-    }
-
-    async function handleStandaloneLogin(event) {
-      if (event && event.preventDefault) event.preventDefault();
-      const email = document.getElementById('login-email-input')?.value.trim().toLowerCase() || '';
-      const password = document.getElementById('login-password-input')?.value || '';
-      await executeLoginAction(email, password);
-    }
-
-    async function executeLoginAction(email, password) {
+    async function handleGoogleLogin() {
+      const btn = document.getElementById('google-login-btn');
       const errBox = document.getElementById('login-error-box');
-      const errMsg = document.getElementById('login-error-msg');
-      const btn = document.getElementById('login-submit-btn');
-
-      if (!email || !password) {
-        if (errBox && errMsg) {
-          errMsg.textContent = 'Vui lòng nhập đầy đủ email và mật khẩu!';
-          errBox.classList.remove('hidden');
-        }
-        return;
-      }
+      if (errBox) errBox.classList.add('hidden');
 
       if (btn) {
         btn.disabled = true;
-        btn.innerHTML = `<svg class="w-4 h-4 animate-spin flex-shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> <span>Đang xác thực...</span>`;
-      }
-      if (window.SystemLoader) {
-        window.SystemLoader.show('Đang xác thực đăng nhập…', 'Đang kiểm tra tài khoản và quyền truy cập trên máy chủ…');
+        btn.innerHTML = `<svg class="w-4 h-4 animate-spin text-slate-700 flex-shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg><span>Đang chuyển sang Google...</span>`;
       }
 
       try {
-        const result = await BookingData.loginWithEmailPassword(email, password);
-        if (!result.success) {
-          if (window.SystemLoader) window.SystemLoader.hide();
-          if (errBox && errMsg) {
-            errMsg.textContent = result.message || 'Email hoặc mật khẩu không chính xác!';
-            errBox.classList.remove('hidden');
-          }
-          if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = `<svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg> <span>Đăng Nhập Hệ Thống</span>`;
-          }
-          return;
+        const redirectUrl = new URL('login.html', window.location.href).href;
+        const { error } = await BookingData.signInWithGoogleOAuth(redirectUrl);
+        if (error) {
+          throw error;
         }
-
-        // Login success!
-        if (errBox) errBox.classList.add('hidden');
-        if (btn) {
-          btn.innerHTML = `<span>Đang chuyển hướng...</span>`;
-        }
-        window.location.replace('index.html');
       } catch (err) {
-        if (window.SystemLoader) window.SystemLoader.hide();
-        console.error('Login error:', err);
-        if (errBox && errMsg) {
-          errMsg.textContent = err.message || 'Đã xảy ra lỗi kết nối, vui lòng thử lại!';
-          errBox.classList.remove('hidden');
-        }
+        showLoginError(err?.message || 'Không thể khởi tạo đăng nhập Google. Vui lòng kiểm tra cấu hình Google OAuth trên Supabase.');
         if (btn) {
           btn.disabled = false;
-          btn.innerHTML = `<span>Đăng Nhập Hệ Thống</span>`;
+          btn.innerHTML = `
+            <svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+            </svg>
+            <span>Tiếp tục với Google</span>`;
         }
       }
     }
