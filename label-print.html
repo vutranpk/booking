@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>In Tem Kho - K-Workspace</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700&family=Inter:wght@400;500;600;700&family=Roboto+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f4f5f7;
+    }
+    @media print {
+      @page {
+        size: 100mm 150mm;
+        margin: 0;
+      }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100mm !important;
+        background: #ffffff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-pages-root {
+        display: block !important;
+        width: 100mm !important;
+      }
+      .k-label-page {
+        width: 100mm !important;
+        height: 148mm !important;
+        max-height: 148mm !important;
+        margin: 0 !important;
+        padding: 2.5mm 4mm !important;
+        box-shadow: none !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .k-label-page:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-900">
+
+  <!-- Screen UI (Hidden during print) -->
+  <div class="no-print max-w-5xl mx-auto px-4 py-5 sm:py-8">
+    <div class="mb-5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <img src="images/logo-full.png" alt="Phúc Sinh Consumer" class="h-8 w-auto object-contain">
+        <div class="h-5 w-px bg-slate-200 hidden sm:block"></div>
+        <div class="hidden sm:block">
+          <p class="text-[11px] font-medium text-slate-400 leading-none">K-Workspace · Trạm in tem kho</p>
+          <p id="wh-page-subtitle" class="text-xs font-semibold text-slate-700 mt-1">Đang tải mẫu tem...</p>
+        </div>
+      </div>
+      <span id="wh-size-badge" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200/80 text-[11px] font-mono font-medium text-slate-600 shrink-0">100×150mm</span>
+    </div>
+
+    <!-- Error / Locked State -->
+    <div id="wh-error-box" class="hidden bg-white rounded-2xl border border-slate-200/80 p-8 text-center shadow-2xs">
+      <div class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+      </div>
+      <h1 class="text-base font-semibold text-slate-900">Link in tem không hợp lệ hoặc đã bị khóa</h1>
+      <p class="text-xs text-slate-500 mt-1">Vui lòng liên hệ Admin / Thiết kế để được cấp lại đường dẫn in tem mới nhất.</p>
+    </div>
+
+    <!-- Main Unified Sheet -->
+    <div id="wh-main-sheet" class="hidden bg-white rounded-2xl border border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
+      <!-- Left: Warehouse Input Form -->
+      <div class="lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between space-y-5">
+        <div class="space-y-4">
+          <div class="pb-3 border-b border-slate-100">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 mb-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              Mẫu tem đã khóa bố cục chuẩn
+            </span>
+            <h1 id="wh-product-title" class="text-lg font-semibold text-slate-900 leading-snug">--</h1>
+            <p id="wh-product-meta" class="text-xs text-slate-500 mt-0.5">--</p>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label for="wh-input-decl" class="block text-xs font-medium text-slate-700 mb-1">Số công bố</label>
+              <input id="wh-input-decl" type="text" oninput="WarehousePrint.syncPreview()" class="w-full h-10 px-3 rounded-xl bg-slate-100/80 focus:bg-white border border-transparent focus:border-slate-300 focus:outline-none text-sm font-medium text-slate-900">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="wh-input-mfd" class="block text-xs font-medium text-slate-700 mb-1">NSX / MFD *</label>
+                <input id="wh-input-mfd" type="date" onchange="WarehousePrint.handleMfdChange()" class="w-full h-10 px-3 rounded-xl bg-slate-100/80 focus:bg-white border border-transparent focus:border-slate-300 focus:outline-none text-sm font-mono text-slate-900">
+              </div>
+              <div>
+                <label for="wh-input-exp" class="block text-xs font-medium text-slate-700 mb-1">HSD / EXP *</label>
+                <input id="wh-input-exp" type="date" onchange="WarehousePrint.syncPreview()" class="w-full h-10 px-3 rounded-xl bg-slate-100/80 focus:bg-white border border-transparent focus:border-slate-300 focus:outline-none text-sm font-mono text-slate-900">
+              </div>
+            </div>
+
+            <div>
+              <label for="wh-input-copies" class="block text-xs font-medium text-slate-700 mb-1">Số lượng bản in (trang 100×150mm)</label>
+              <input id="wh-input-copies" type="number" min="1" max="200" value="1" oninput="WarehousePrint.preparePrintPages()" class="w-full h-10 px-3 rounded-xl bg-slate-100/80 focus:bg-white border border-transparent focus:border-slate-300 focus:outline-none text-sm font-mono text-slate-900">
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 space-y-2">
+          <button type="button" onclick="WarehousePrint.printNow()" class="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-sm font-medium shadow-2xs flex items-center justify-center gap-2 cursor-pointer transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <span>In tem ngay / Lưu PDF (100×150mm)</span>
+          </button>
+          <p class="text-[11px] text-slate-400 text-center">Khi in chọn khổ giấy <strong>100×150mm</strong>, lề <strong>None (0)</strong> để khớp tem nhiệt.</p>
+        </div>
+      </div>
+
+      <!-- Right: Live 1:1 Vector Preview -->
+      <div class="lg:col-span-7 bg-slate-50/70 p-5 sm:p-6 flex flex-col items-center justify-center overflow-auto">
+        <div class="text-[11px] font-medium text-slate-500 mb-3">Xem trước bản in thực tế (Vector 100×150mm)</div>
+        <div id="wh-live-preview" class="bg-white border border-slate-200/90 shadow-sm origin-top scale-[0.85] sm:scale-95"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Print Root (Populated dynamically with N copies on Print) -->
+  <div id="print-pages-root" class="hidden"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/core/supabase.js"></script>
+  <script src="assets/js/modules/labels/labels.renderer.js?v=20261216.1005"></script>
+  <script src="assets/js/modules/labels/labels.data.js?v=20261216.1005"></script>
+  <script>
+    const WarehousePrint = {
+      tpl: null,
+
+      async init() {
+        const params = new URLSearchParams(window.location.search || '');
+        const token = params.get('token') || params.get('id') || 'kc-art-box-2026';
+        const tpl = await LabelsData.fetchByShareToken(token);
+
+        if (!tpl || tpl.is_active === false) {
+          document.getElementById('wh-error-box').classList.remove('hidden');
+          document.getElementById('wh-page-subtitle').textContent = 'Không tìm thấy mẫu tem';
+          return;
+        }
+
+        this.tpl = tpl;
+        LabelsRenderer.ensureQrLib().then(() => this.syncPreview());
+        document.getElementById('wh-main-sheet').classList.remove('hidden');
+        document.getElementById('wh-page-subtitle').textContent = tpl.product_name_vi;
+        document.getElementById('wh-product-title').textContent = tpl.product_name_vi;
+        document.getElementById('wh-product-meta').textContent = [tpl.product_name_en, tpl.net_weight, tpl.ean13_code ? `EAN-13: ${tpl.ean13_code}` : ''].filter(Boolean).join(' · ');
+        document.getElementById('wh-size-badge').textContent = `${tpl.page_width_mm || 100}×${tpl.page_height_mm || 150}mm`;
+
+        const declInput = document.getElementById('wh-input-decl');
+        declInput.value = tpl.declaration_number || '';
+        declInput.readOnly = tpl.allow_edit_declaration === false;
+        if (tpl.allow_edit_declaration === false) {
+          declInput.classList.add('opacity-70', 'cursor-not-allowed');
+        }
+
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const mfd = tpl.default_mfd || todayIso;
+        document.getElementById('wh-input-mfd').value = mfd;
+        document.getElementById('wh-input-exp').value = tpl.default_exp || LabelsRenderer.computeExpFromMfd(mfd, tpl.shelf_life_months || 24);
+        this.syncPreview();
+      },
+
+      handleMfdChange() {
+        if (!this.tpl) return;
+        const mfd = document.getElementById('wh-input-mfd').value;
+        if (mfd) {
+          document.getElementById('wh-input-exp').value = LabelsRenderer.computeExpFromMfd(mfd, this.tpl.shelf_life_months || 24);
+        }
+        this.syncPreview();
+      },
+
+      getDynamicValues() {
+        return {
+          declaration_number: document.getElementById('wh-input-decl').value,
+          mfd_value: document.getElementById('wh-input-mfd').value,
+          exp_value: document.getElementById('wh-input-exp').value
+        };
+      },
+
+      syncPreview() {
+        if (!this.tpl) return;
+        const html = LabelsRenderer.renderLabelSheetHtml(this.tpl, this.getDynamicValues());
+        document.getElementById('wh-live-preview').innerHTML = html;
+        this.preparePrintPages();
+      },
+
+      preparePrintPages() {
+        if (!this.tpl) return;
+        const copies = Math.min(200, Math.max(1, parseInt(document.getElementById('wh-input-copies').value || 1, 10)));
+        const dyn = this.getDynamicValues();
+        const pageHtml = LabelsRenderer.renderLabelSheetHtml(this.tpl, dyn);
+        const printRoot = document.getElementById('print-pages-root');
+        if (printRoot) {
+          printRoot.innerHTML = Array.from({ length: copies }).map(() => pageHtml).join('');
+        }
+      },
+
+      printNow() {
+        if (!this.tpl) return;
+        const copies = Math.min(200, Math.max(1, parseInt(document.getElementById('wh-input-copies').value || 1, 10)));
+        const dyn = this.getDynamicValues();
+        this.preparePrintPages();
+        LabelsData.recordPrintLog({
+          template_id: this.tpl.id,
+          product_name_vi: this.tpl.product_name_vi,
+          declaration_number: dyn.declaration_number,
+          mfd_value: dyn.mfd_value,
+          exp_value: dyn.exp_value,
+          copies
+        });
+        window.print();
+      }
+    };
+
+    window.addEventListener('beforeprint', () => WarehousePrint.preparePrintPages());
+    document.addEventListener('DOMContentLoaded', () => WarehousePrint.init());
+  </script>
+</body>
+</html>

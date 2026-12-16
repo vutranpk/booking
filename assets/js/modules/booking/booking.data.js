@@ -17,7 +17,8 @@ const BookingData = {
     { key: 'manage_users', label: 'Thêm & Sửa người dùng', group: 'Quản Trị Người Dùng', desc: 'Thêm mới hoặc sửa thông tin user' },
     { key: 'manage_permissions', label: 'Phân quyền chi tiết', group: 'Quản Trị Người Dùng', desc: 'Tùy biến checkbox ma trận quyền' },
     { key: 'debug_role_switcher', label: 'Debug phân quyền vai trò', group: 'Quản Trị Người Dùng', desc: 'Bật bong bóng chuyển đổi nhanh các vai trò để kiểm thử phân quyền giao diện' },
-    { key: 'access_events', label: 'Truy cập Sự kiện & Gọi mời', group: 'Sự kiện & Khách mời', desc: 'Xem danh sách sự kiện, gọi điện mời khách và xem thống kê' }
+    { key: 'access_events', label: 'Truy cập Sự kiện & Gọi mời', group: 'Sự kiện & Khách mời', desc: 'Xem danh sách sự kiện, gọi điện mời khách và xem thống kê' },
+    { key: 'access_warehouse_labels', label: 'Quản lý In Tem Kho', group: 'Tiện ích & Cài đặt', desc: 'Tạo mẫu tem 100×150mm, khóa/mở và gửi link in cho Kho' }
   ],
 
   // 3-Tier Default Role Permissions Presets + Technician
@@ -33,7 +34,7 @@ const BookingData = {
       'view_schedule', 'drag_reschedule', 'create_booking', 'self_checkin', 'cancel_own_booking',
       'edit_booking', 'view_approval_queue', 'approve_booking', 'reject_booking',
       'view_technicians', 'manage_technicians', 'view_users', 'manage_users', 'manage_permissions',
-      'debug_role_switcher', 'access_events'
+      'debug_role_switcher', 'access_events', 'access_warehouse_labels'
     ]
   },
 

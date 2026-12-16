@@ -1,0 +1,235 @@
+/**
+ * Warehouse Label Templates Data Layer (Local-first + Supabase-ready)
+ * Keeps data working 100% locally via localStorage while supporting Supabase when deployed online.
+ */
+const LabelsData = {
+  STORAGE_KEY: 'k_workspace_warehouse_labels_v1',
+  LOGS_KEY: 'k_workspace_warehouse_label_logs_v1',
+  templates: [],
+  printLogs: [],
+  isLoaded: false,
+
+  _createSeedTemplates() {
+    return [
+      {
+        id: 'lbl-art-box-001',
+        sku_code: 'KC-ART-BOX-624G',
+        product_name_vi: 'K COFFEE HỘP NGHỆ THUẬT',
+        product_name_en: 'K COFFEE ART BOX',
+        net_weight: 'KHỐI LƯỢNG TỊNH: 624 g',
+        ingredients_title: 'Sản phẩm bên trong bao gồm',
+        ingredients_items: [
+          '1. Cà Phê K Rang Xay 1 227 g',
+          '2. Cà Phê K Rang Xay 2 227 g',
+          '3. Cà Phê Sữa Hoà Tan 3 Trong 1 Delight 17 g x 10 gói',
+          '4. Phin Nhôm'
+        ],
+        distributor_label: 'Phân Phối Bởi',
+        distributor_name: 'CÔNG TY CỔ PHẦN HÀNG TIÊU DÙNG PHÚC SINH',
+        distributor_address: 'Số 61 Đường 41, P. Khánh Hội, TP. Hồ Chí Minh, Việt Nam',
+        manufacturer_label: 'Sản Xuất & Đóng Gói Tại',
+        manufacturer_name: 'CÔNG TY CỔ PHẦN CÀ PHÊ PHÚC SINH',
+        manufacturer_address: 'Số 116 Quốc lộ 13, Khu phố Long Hưng, P. Bến Cát, TP. Hồ Chí Minh, Việt Nam',
+        storage_note: 'Bảo quản nơi khô mát tránh ánh nắng\nThông tin sản phẩm chi tiết, NSX, HSD\nxem trên bao bì của mỗi sản phẩm bên trong.\nKhông dùng sản phẩm hết hạn sử dụng.',
+        declaration_number: '043/PS/2023',
+        allow_edit_declaration: true,
+        shelf_life_months: 24,
+        default_mfd: '2026-12-10',
+        default_exp: '2028-12-09',
+        qr_url: 'https://kcoffee.vn',
+        qr_caption: 'KCOFFEE.VN / K COFFEE APP',
+        ean13_code: '8936109122218',
+        page_width_mm: 100,
+        page_height_mm: 150,
+        box_width_mm: 60,
+        barcode_width_mm: 60,
+        barcode_height_mm: 35,
+        share_token: 'kc-art-box-2026',
+        is_active: true,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      }
+    ];
+  },
+
+  _generateToken(prefix = 'lbl') {
+    const rand = Math.random().toString(36).slice(2, 8);
+    const ts = Date.now().toString(36).slice(-4);
+    return `${prefix}-${rand}${ts}`;
+  },
+
+  _readLocalTemplates() {
+    try {
+      const raw = localStorage.getItem(this.STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (_) {}
+    const seeded = this._createSeedTemplates();
+    this._writeLocalTemplates(seeded);
+    return seeded;
+  },
+
+  _writeLocalTemplates(list) {
+    try {
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(list || []));
+    } catch (_) {}
+  },
+
+  _readLocalLogs() {
+    try {
+      const raw = localStorage.getItem(this.LOGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  },
+
+  _writeLocalLogs(logs) {
+    try {
+      localStorage.setItem(this.LOGS_KEY, JSON.stringify((logs || []).slice(0, 100)));
+    } catch (_) {}
+  },
+
+  async init(force = false) {
+    if (this.isLoaded && !force) return this.templates;
+    this.templates = this._readLocalTemplates();
+    this.printLogs = this._readLocalLogs();
+
+    // Optional Supabase sync (gracefully ignored when table isn't deployed locally yet)
+    const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
+    if (client && window.BookingData && BookingData.isAuthenticated && BookingData.isAuthenticated()) {
+      try {
+        const { data, error } = await client
+          .from('warehouse_label_templates')
+          .select('*')
+          .order('updated_at', { ascending: false });
+        if (!error && Array.isArray(data) && data.length > 0) {
+          this.templates = data;
+          this._writeLocalTemplates(data);
+        }
+      } catch (_) {}
+    }
+
+    this.isLoaded = true;
+    return this.templates;
+  },
+
+  async fetchByShareToken(token) {
+    const cleanToken = String(token || '').trim();
+    if (!cleanToken) return null;
+
+    // 1. Check local storage first (works 100% locally)
+    const localList = this._readLocalTemplates();
+    const localHit = localList.find(t => String(t.share_token) === cleanToken || String(t.id) === cleanToken);
+    if (localHit) return localHit;
+
+    // 2. Fallback to Supabase if available online
+    const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
+    if (client) {
+      try {
+        const { data, error } = await client
+          .from('warehouse_label_templates')
+          .select('*')
+          .eq('share_token', cleanToken)
+          .eq('is_active', true)
+          .maybeSingle();
+        if (!error && data) return data;
+      } catch (_) {}
+    }
+    return null;
+  },
+
+  async saveTemplate(payload) {
+    const nowIso = new Date().toISOString();
+    const isEdit = Boolean(payload.id);
+    const existing = isEdit ? this.templates.find(t => String(t.id) === String(payload.id)) : null;
+
+    const record = {
+      id: existing?.id || `lbl-${Date.now().toString(36)}`,
+      sku_code: String(payload.sku_code || '').trim(),
+      product_name_vi: String(payload.product_name_vi || '').trim(),
+      product_name_en: String(payload.product_name_en || '').trim(),
+      net_weight: String(payload.net_weight || '').trim(),
+      ingredients_title: String(payload.ingredients_title || 'Sản phẩm bên trong bao gồm').trim(),
+      ingredients_items: Array.isArray(payload.ingredients_items)
+        ? payload.ingredients_items
+        : String(payload.ingredients_items || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+      distributor_label: String(payload.distributor_label || 'Phân Phối Bởi').trim(),
+      distributor_name: String(payload.distributor_name || '').trim(),
+      distributor_address: String(payload.distributor_address || '').trim(),
+      manufacturer_label: String(payload.manufacturer_label || 'Sản Xuất & Đóng Gói Tại').trim(),
+      manufacturer_name: String(payload.manufacturer_name || '').trim(),
+      manufacturer_address: String(payload.manufacturer_address || '').trim(),
+      storage_note: String(payload.storage_note || '').trim(),
+      declaration_number: String(payload.declaration_number || '').trim(),
+      allow_edit_declaration: payload.allow_edit_declaration !== false,
+      shelf_life_months: Math.max(1, parseInt(payload.shelf_life_months || 24, 10)),
+      default_mfd: String(payload.default_mfd || '').trim(),
+      default_exp: String(payload.default_exp || '').trim(),
+      qr_url: String(payload.qr_url || '').trim(),
+      qr_caption: String(payload.qr_caption || '').trim(),
+      ean13_code: String(payload.ean13_code || '').replace(/\D/g, '').slice(0, 13),
+      page_width_mm: Number(payload.page_width_mm || 100),
+      page_height_mm: Number(payload.page_height_mm || 150),
+      box_width_mm: Number(payload.box_width_mm || 60),
+      barcode_width_mm: Number(payload.barcode_width_mm || 60),
+      barcode_height_mm: Number(payload.barcode_height_mm || 35),
+      share_token: existing?.share_token || payload.share_token || this._generateToken('lbl'),
+      is_active: payload.is_active !== false,
+      created_at: existing?.created_at || nowIso,
+      updated_at: nowIso
+    };
+
+    if (existing) {
+      this.templates = this.templates.map(t => (String(t.id) === String(record.id) ? record : t));
+    } else {
+      this.templates = [record, ...this.templates];
+    }
+    this._writeLocalTemplates(this.templates);
+    return record;
+  },
+
+  async toggleActive(id) {
+    const target = this.templates.find(t => String(t.id) === String(id));
+    if (!target) return null;
+    target.is_active = !target.is_active;
+    target.updated_at = new Date().toISOString();
+    this._writeLocalTemplates(this.templates);
+    return target;
+  },
+
+  async regenerateShareToken(id) {
+    const target = this.templates.find(t => String(t.id) === String(id));
+    if (!target) return null;
+    target.share_token = this._generateToken('lbl');
+    target.updated_at = new Date().toISOString();
+    this._writeLocalTemplates(this.templates);
+    return target;
+  },
+
+  async deleteTemplate(id) {
+    this.templates = this.templates.filter(t => String(t.id) !== String(id));
+    this._writeLocalTemplates(this.templates);
+  },
+
+  recordPrintLog(entry) {
+    const logs = this._readLocalLogs();
+    logs.unshift({
+      id: `log-${Date.now().toString(36)}`,
+      template_id: entry.template_id,
+      product_name_vi: entry.product_name_vi || '',
+      declaration_number: entry.declaration_number || '',
+      mfd_value: entry.mfd_value || '',
+      exp_value: entry.exp_value || '',
+      copies: Math.max(1, parseInt(entry.copies || 1, 10)),
+      printed_at: new Date().toISOString()
+    });
+    this.printLogs = logs;
+    this._writeLocalLogs(logs);
+  }
+};
+
+window.LabelsData = LabelsData;

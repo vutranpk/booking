@@ -104,8 +104,8 @@ export function renderPoster(state, company) {
   // Dòng 7: Email
   if ($('p-email')) $('p-email').innerHTML = state.email ? escapeHtml(state.email) : ph('email@congty.vn');
 
-  // Dòng 8: Quản lý trực tiếp (cố định)
-  if ($('p-manager')) $('p-manager').textContent = 'Tổng Giám Đốc / President';
+  // Dòng 8: Quản lý trực tiếp (mặc định nếu để trống)
+  if ($('p-manager')) $('p-manager').textContent = (state.manager || '').trim() || 'Tổng Giám Đốc / President';
 
   // Khối Welcome phía dưới
   if ($('p-salute')) $('p-salute').innerHTML = saluteHtml;

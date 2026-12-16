@@ -240,7 +240,8 @@
     #app-sidebar[data-collapsed="true"] #sidebar-dot-booking,
     #app-sidebar[data-collapsed="true"] #sidebar-dot-events,
     #app-sidebar[data-collapsed="true"] #sidebar-dot-tools,
-    #app-sidebar[data-collapsed="true"] #sidebar-pending-badge {
+    #app-sidebar[data-collapsed="true"] #sidebar-pending-badge,
+    #app-sidebar[data-collapsed="true"] #sidebar-tab-warehouse-labels span.shrink-0 {
       display: none !important;
     }
     #app-sidebar[data-collapsed="true"] #sidebar-brand-row {
@@ -634,6 +635,14 @@
                   <svg class="w-3.5 h-3.5 opacity-75 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                   <span class="truncate">Ảnh onboarding</span>
                 </a>
+
+                <button onclick="BookingUI.switchTab('warehouse-labels')" data-tab="warehouse-labels" id="sidebar-tab-warehouse-labels" title="In tem kho (Đang phát triển)" class="booking-nav-tab w-full text-left px-2 py-2 rounded-lg text-[12.5px] font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center justify-between gap-1.5 transition-colors hidden cursor-pointer">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <svg class="w-3.5 h-3.5 opacity-75 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                    <span class="truncate">In tem kho</span>
+                  </div>
+                  <span class="px-1.5 py-0.5 rounded-md text-[9.5px] font-semibold bg-amber-100/90 text-amber-800 shrink-0">Đang phát triển</span>
+                </button>
               </div>
 
               <div id="sidebar-settings-group" class="pt-1.5 mt-1.5 border-t border-slate-200/70 space-y-0.5 hidden">
@@ -1944,6 +1953,9 @@
         <!-- PANEL: Sự kiện & Khách mời -->
         <section id="panel-events" class="hidden"></section>
 
+        <!-- PANEL: In Tem Kho (100x150mm) -->
+        <section id="panel-warehouse-labels" class="hidden"></section>
+
         </div>
       </div>
 
@@ -2868,6 +2880,13 @@
                   <svg class="w-4 h-4 flex-shrink-0 opacity-75" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                   <span class="truncate">Email &amp; lịch mời</span>
                 </button>
+                <button id="mobile-tab-warehouse-labels" data-tab="warehouse-labels" onclick="BookingUI.switchTab('warehouse-labels'); App.toggleMobileDrawer(false)" class="booking-nav-tab w-full min-h-[44px] text-left px-2 py-2 rounded-lg text-[12.5px] font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900 flex items-center justify-between gap-2 hidden transition-colors cursor-pointer">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <svg class="w-4 h-4 flex-shrink-0 opacity-75" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                    <span class="truncate">In tem kho</span>
+                  </div>
+                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-100/90 text-amber-800 shrink-0">Đang phát triển</span>
+                </button>
               </div>
                 </div>
               </div>
@@ -2972,6 +2991,9 @@
   <script src="assets/js/modules/booking/booking.users.ui.js?v=20261215.1400"></script>
   <script src="assets/js/modules/events/events.data.js?v=20261214.1430"></script>
   <script src="assets/js/modules/events/events.ui.js?v=20261215.1128"></script>
+  <script src="assets/js/modules/labels/labels.renderer.js?v=20261216.1005"></script>
+  <script src="assets/js/modules/labels/labels.data.js?v=20261216.1005"></script>
+  <script src="assets/js/modules/labels/labels.ui.js?v=20261216.1005"></script>
   <script src="assets/js/core/app.js?v=20261209.1755"></script>
 </body>
 </html>

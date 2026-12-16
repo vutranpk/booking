@@ -250,7 +250,7 @@ const BookingUI = {
   consumeUrlIntent() {
     try {
       const url = new URL(window.location.href);
-      const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'email-settings', 'events', 'event-overview', 'event-calls', 'event-invite', 'event-list', 'event-guests'];
+      const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'email-settings', 'warehouse-labels', 'events', 'event-overview', 'event-calls', 'event-invite', 'event-list', 'event-guests'];
       const tabParam = url.searchParams.get('tab');
       const hashTab = (url.hash || '').replace(/^#/, '');
       if (tabParam && validTabs.includes(tabParam)) {
@@ -588,9 +588,14 @@ const BookingUI = {
     setElemVisible(mobileEmailSettings, canViewExtensions);
 
     const canAccessEvents = BookingData.isSuperAdmin() || BookingData.hasPermission('access_events');
+    const canAccessLabels = BookingData.isSuperAdmin() || BookingData.hasPermission('access_warehouse_labels');
     const isEventAdmin = BookingData.isSuperAdmin();
     if (groupEvents) groupEvents.classList.toggle('hidden', !canAccessEvents);
     if (mobileGroupEvents) mobileGroupEvents.classList.toggle('hidden', !canAccessEvents);
+    const tabWarehouseLabels = document.getElementById('sidebar-tab-warehouse-labels');
+    const mobileWarehouseLabels = document.getElementById('mobile-tab-warehouse-labels');
+    setElemVisible(tabWarehouseLabels, canAccessLabels);
+    setElemVisible(mobileWarehouseLabels, canAccessLabels);
     const tabEventGuests = document.getElementById('sidebar-tab-event-guests');
     const mobileEventGuests = document.getElementById('mobile-tab-event-guests');
     setElemVisible(tabEventGuests, isEventAdmin);
@@ -645,6 +650,7 @@ const BookingUI = {
     if (targetTab === 'technicians' && !canViewTechs) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if (targetTab === 'users' && (!canViewUsers || !isAdmin)) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if (targetTab === 'email-settings' && !canViewExtensions) targetTab = 'my-bookings';
+    if (targetTab === 'warehouse-labels' && !canAccessLabels) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if ((targetTab === 'event-list' || targetTab === 'event-calls' || targetTab === 'event-overview') && !canAccessEvents) {
       targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     }
@@ -664,8 +670,8 @@ const BookingUI = {
     const overTools = document.getElementById('overview-quick-tools-group');
     if (sideExt) sideExt.classList.toggle('hidden', !canUseExtensions);
     if (mobileExt) mobileExt.classList.add('hidden');
-    if (sideToolsGroup) sideToolsGroup.classList.toggle('hidden', !(canUseExtensions || canSeeSettings));
-    if (mobileToolsGroup) mobileToolsGroup.classList.toggle('hidden', !canSeeSettings);
+    if (sideToolsGroup) sideToolsGroup.classList.toggle('hidden', !(canUseExtensions || canSeeSettings || canAccessLabels));
+    if (mobileToolsGroup) mobileToolsGroup.classList.toggle('hidden', !(canSeeSettings || canAccessLabels));
     if (overTools) overTools.classList.toggle('hidden', !canUseExtensions);
     if (overExt) overExt.classList.toggle('hidden', !canViewExtensions);
 
@@ -1670,7 +1676,7 @@ const BookingUI = {
       this._navGroupsOpen.booking = false;
       this._navGroupsOpen.events = true;
       this._navGroupsOpen.tools = false;
-    } else if (['users', 'email-settings'].includes(tabName)) {
+    } else if (['users', 'email-settings', 'warehouse-labels'].includes(tabName)) {
       this._navGroupsOpen.booking = false;
       this._navGroupsOpen.events = false;
       this._navGroupsOpen.tools = true;
@@ -1719,7 +1725,7 @@ const BookingUI = {
       overviewIconBox.classList.toggle('border-slate-200/80', !isOverviewActive);
     }
     const isEventTabActive = String(this.activeTab || '').startsWith('event-');
-    const isToolsTabActive = ['users', 'email-settings'].includes(this.activeTab);
+    const isToolsTabActive = ['users', 'email-settings', 'warehouse-labels'].includes(this.activeTab);
     const isBookingTabActive = ['timeline', 'approval', 'my-bookings', 'technicians'].includes(this.activeTab);
 
     ['booking', 'events', 'tools'].forEach((key) => {
@@ -1784,6 +1790,7 @@ const BookingUI = {
     if (tabName === 'technicians' && !canViewTechs) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
     if (tabName === 'users' && (!canViewUsers || BookingData.currentUser?.role !== 'admin')) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
     if (tabName === 'email-settings' && BookingData.currentUser?.role !== 'admin') tabName = 'my-bookings';
+    if (tabName === 'warehouse-labels' && !(BookingData.isSuperAdmin() || BookingData.hasPermission('access_warehouse_labels'))) tabName = 'my-bookings';
     if (tabName.startsWith('event-') && (BookingData.currentUser?.role === 'technician' || Boolean(BookingData.currentUser?.is_technician))) tabName = 'my-bookings';
 
     const prevActiveTab = this.activeTab;
@@ -1845,6 +1852,7 @@ const BookingUI = {
       technicians: ['Đội ngũ kỹ sư', 'Đội ngũ kỹ sư', 'Hồ sơ năng lực, khối lượng task và trạng thái sẵn sàng.'],
       users: ['Người dùng & quyền', 'Người dùng & quyền', 'Phân quyền vai trò và tài khoản truy cập hệ thống.'],
       'email-settings': ['Cấu hình Email & ICS', 'Email & lịch mời', 'Tùy chỉnh mẫu thông báo và lời mời Google Calendar.'],
+      'warehouse-labels': ['In tem kho (100×150mm)', 'Tiện ích / In tem kho', 'Quản trị mẫu tem sản phẩm chuẩn vector EAN-13 và cấp link in riêng cho Kho.'],
       'event-list': ['Danh sách sự kiện', 'Sự kiện / Danh sách', 'Tạo mới, theo dõi tiến độ và bấm vào từng sự kiện để gọi mời & xem thống kê.'],
       'event-calls': ['Chi tiết sự kiện', 'Sự kiện / Chi tiết', 'Gọi mời khách, cập nhật trạng thái sự kiện, xem thống kê và xuất báo cáo.'],
       'event-invite': ['Thiết kế thiệp mời', 'Sự kiện / Thiệp mời', 'Tải nền A4, kéo thả vị trí tên & chức vụ (font Barlow), lưu mẫu và xuất PDF hàng loạt.'],
@@ -1857,7 +1865,7 @@ const BookingUI = {
     const mobileModuleEl = document.getElementById('mobile-page-module');
     if (mobileModuleEl) {
       if (String(tabName || '').startsWith('event-')) mobileModuleEl.textContent = 'Sự kiện & Khách mời';
-      else if (tabName === 'users' || tabName === 'email-settings') mobileModuleEl.textContent = 'Tiện ích & Cài đặt';
+      else if (tabName === 'users' || tabName === 'email-settings' || tabName === 'warehouse-labels') mobileModuleEl.textContent = 'Tiện ích & Cài đặt';
       else if (tabName === 'overview') mobileModuleEl.textContent = 'K-Workspace';
       else mobileModuleEl.textContent = 'Điều phối kỹ thuật';
     }
@@ -1902,6 +1910,7 @@ const BookingUI = {
     const techniciansPanel = document.getElementById('panel-technicians');
     const usersPanel = document.getElementById('panel-users');
     const emailSettingsPanel = document.getElementById('panel-email-settings');
+    const warehouseLabelsPanel = document.getElementById('panel-warehouse-labels');
     const eventsPanel = document.getElementById('panel-events');
 
     const panelMap = {
@@ -1912,6 +1921,7 @@ const BookingUI = {
       technicians: techniciansPanel,
       users: usersPanel,
       'email-settings': emailSettingsPanel,
+      'warehouse-labels': warehouseLabelsPanel,
       'event-overview': eventsPanel,
       'event-calls': eventsPanel,
       'event-invite': eventsPanel,
@@ -2008,6 +2018,10 @@ const BookingUI = {
           showFab = true;
           label = 'Thêm user';
           onClick = 'BookingUI.openUserAdd()';
+        } else if (tabName === 'warehouse-labels') {
+          showFab = true;
+          label = 'Tạo mẫu tem';
+          onClick = 'if (window.LabelsUI) LabelsUI.openModal(null)';
         } else if (['timeline', 'approval', 'my-bookings'].includes(tabName) && canCreateBooking) {
           showFab = true;
           label = 'Đặt lịch';
@@ -2087,6 +2101,8 @@ const BookingUI = {
       this.renderUsers();
     } else if (this.activeTab === 'email-settings') {
       this.renderEmailSettings();
+    } else if (this.activeTab === 'warehouse-labels' && window.LabelsUI) {
+      LabelsUI.render();
     } else if (String(this.activeTab || '').startsWith('event-') && window.EventsUI) {
       EventsUI.render(this.activeTab);
     }
