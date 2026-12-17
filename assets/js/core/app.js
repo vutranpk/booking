@@ -197,7 +197,7 @@ const App = {
       }
       if (window.BookingUI && typeof BookingUI.switchTab === 'function') {
         const hashTab = (window.location.hash || '').replace(/^#/, '');
-        const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'email-settings'];
+        const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'warehouse-labels', 'event-list', 'event-calls', 'event-invite', 'event-guests'];
         const targetTab = validTabs.includes(hashTab) ? hashTab : 'overview';
         if (BookingUI.activeTab !== targetTab) {
           BookingUI.switchTab(targetTab, { isBack: true, skipHistory: true });
@@ -589,7 +589,6 @@ const App = {
       'tech-modal',
       'user-profile-modal',
       'signature-picker-modal',
-      'email-test-modal',
       'tool-preview-modal',
       'event-call-modal',
       'event-form-modal',
@@ -623,10 +622,6 @@ const App = {
           return true;
         }
       }
-    }
-    if (isVisible('email-test-modal') && window.BookingUI) {
-      BookingUI.closeSendTestModal();
-      return true;
     }
     if (isVisible('tool-preview-modal')) {
       this.closeToolPreview();

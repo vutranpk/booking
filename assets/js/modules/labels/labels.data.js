@@ -5,9 +5,115 @@
 const LabelsData = {
   STORAGE_KEY: 'k_workspace_warehouse_labels_v1',
   LOGS_KEY: 'k_workspace_warehouse_label_logs_v1',
+  DEFAULTS_KEY: 'k_workspace_warehouse_label_defaults_v1',
   templates: [],
   printLogs: [],
   isLoaded: false,
+
+  DEFAULT_COMMON_CONFIG: {
+    distributor_label: 'Phân Phối Bởi',
+    distributor_name: 'CÔNG TY CỔ PHẦN HÀNG TIÊU DÙNG PHÚC SINH',
+    distributor_address: 'Số 61 Đường 41, P. Khánh Hội, TP. Hồ Chí Minh, Việt Nam',
+    manufacturer_label: 'Sản Xuất & Đóng Gói Tại',
+    manufacturer_name: 'CÔNG TY CỔ PHẦN CÀ PHÊ PHÚC SINH',
+    manufacturer_address: 'Số 116 Quốc lộ 13, Khu phố Long Hưng, P. Bến Cát, TP. Hồ Chí Minh, Việt Nam',
+    storage_note: 'Bảo quản nơi khô mát tránh ánh nắng\nThông tin sản phẩm chi tiết, NSX, HSD\nxem trên bao bì của mỗi sản phẩm bên trong.\nKhông dùng sản phẩm hết hạn sử dụng.',
+    qr_url: 'https://kcoffee.vn',
+    qr_caption: 'KCOFFEE.VN / K COFFEE APP',
+    page_width_mm: 100,
+    page_height_mm: 150,
+    box_width_mm: 60,
+    barcode_width_mm: 60,
+    barcode_height_mm: 35
+  },
+
+  getDefaults() {
+    try {
+      const raw = localStorage.getItem(this.DEFAULTS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return { ...this.DEFAULT_COMMON_CONFIG, ...parsed };
+        }
+      }
+    } catch (_) {}
+    return { ...this.DEFAULT_COMMON_CONFIG };
+  },
+
+  async saveDefaults(cfg, applyToExisting = false) {
+    const clean = {
+      ...this.DEFAULT_COMMON_CONFIG,
+      distributor_label: String(cfg?.distributor_label || this.DEFAULT_COMMON_CONFIG.distributor_label).trim(),
+      distributor_name: String(cfg?.distributor_name || '').trim(),
+      distributor_address: String(cfg?.distributor_address || '').trim(),
+      manufacturer_label: String(cfg?.manufacturer_label || this.DEFAULT_COMMON_CONFIG.manufacturer_label).trim(),
+      manufacturer_name: String(cfg?.manufacturer_name || '').trim(),
+      manufacturer_address: String(cfg?.manufacturer_address || '').trim(),
+      storage_note: String(cfg?.storage_note || '').trim(),
+      qr_url: String(cfg?.qr_url || '').trim(),
+      qr_caption: String(cfg?.qr_caption || '').trim(),
+      page_width_mm: Math.max(20, Number(cfg?.page_width_mm || 100)),
+      page_height_mm: Math.max(20, Number(cfg?.page_height_mm || 150)),
+      box_width_mm: Math.max(20, Number(cfg?.box_width_mm || 60)),
+      barcode_width_mm: Math.max(20, Number(cfg?.box_width_mm || 60)),
+      barcode_height_mm: Math.max(10, Number(cfg?.barcode_height_mm || 35))
+    };
+    try {
+      localStorage.setItem(this.DEFAULTS_KEY, JSON.stringify(clean));
+    } catch (_) {}
+
+    if (applyToExisting && Array.isArray(this.templates) && this.templates.length > 0) {
+      const nowIso = new Date().toISOString();
+      this.templates = this.templates.map(t => ({
+        ...t,
+        distributor_label: clean.distributor_label,
+        distributor_name: clean.distributor_name,
+        distributor_address: clean.distributor_address,
+        manufacturer_label: clean.manufacturer_label,
+        manufacturer_name: clean.manufacturer_name,
+        manufacturer_address: clean.manufacturer_address,
+        storage_note: clean.storage_note,
+        qr_url: clean.qr_url,
+        qr_caption: clean.qr_caption,
+        page_width_mm: clean.page_width_mm,
+        page_height_mm: clean.page_height_mm,
+        box_width_mm: clean.box_width_mm,
+        barcode_width_mm: clean.barcode_width_mm,
+        barcode_height_mm: clean.barcode_height_mm,
+        updated_at: nowIso
+      }));
+      this._writeLocalTemplates(this.templates);
+
+      const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
+      if (client) {
+        try {
+          const uuids = this.templates.map(t => t.id).filter(id => this._isUuid(id));
+          if (uuids.length > 0) {
+            await client.from('warehouse_label_templates')
+              .update({
+                distributor_label: clean.distributor_label,
+                distributor_name: clean.distributor_name,
+                distributor_address: clean.distributor_address,
+                manufacturer_label: clean.manufacturer_label,
+                manufacturer_name: clean.manufacturer_name,
+                manufacturer_address: clean.manufacturer_address,
+                storage_note: clean.storage_note,
+                qr_url: clean.qr_url,
+                qr_caption: clean.qr_caption,
+                page_width_mm: clean.page_width_mm,
+                page_height_mm: clean.page_height_mm,
+                box_width_mm: clean.box_width_mm,
+                barcode_width_mm: clean.barcode_width_mm,
+                barcode_height_mm: clean.barcode_height_mm,
+                updated_at: nowIso
+              })
+              .in('id', uuids);
+          }
+        } catch (_) {}
+      }
+    }
+    return clean;
+  },
 
   _createSeedTemplates() {
     return [
@@ -160,6 +266,7 @@ const LabelsData = {
     const nowIso = new Date().toISOString();
     const isEdit = Boolean(payload.id);
     const existing = isEdit ? this.templates.find(t => String(t.id) === String(payload.id)) : null;
+    const defs = this.getDefaults();
 
     const record = {
       id: (existing?.id && this._isUuid(existing.id)) ? existing.id : this._uuid(),
@@ -171,26 +278,26 @@ const LabelsData = {
       ingredients_items: Array.isArray(payload.ingredients_items)
         ? payload.ingredients_items
         : String(payload.ingredients_items || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean),
-      distributor_label: String(payload.distributor_label || 'Phân Phối Bởi').trim(),
-      distributor_name: String(payload.distributor_name || '').trim(),
-      distributor_address: String(payload.distributor_address || '').trim(),
-      manufacturer_label: String(payload.manufacturer_label || 'Sản Xuất & Đóng Gói Tại').trim(),
-      manufacturer_name: String(payload.manufacturer_name || '').trim(),
-      manufacturer_address: String(payload.manufacturer_address || '').trim(),
-      storage_note: String(payload.storage_note || '').trim(),
+      distributor_label: String(payload.distributor_label || defs.distributor_label).trim(),
+      distributor_name: String(payload.distributor_name ?? defs.distributor_name).trim(),
+      distributor_address: String(payload.distributor_address ?? defs.distributor_address).trim(),
+      manufacturer_label: String(payload.manufacturer_label || defs.manufacturer_label).trim(),
+      manufacturer_name: String(payload.manufacturer_name ?? defs.manufacturer_name).trim(),
+      manufacturer_address: String(payload.manufacturer_address ?? defs.manufacturer_address).trim(),
+      storage_note: String(payload.storage_note ?? defs.storage_note).trim(),
       declaration_number: String(payload.declaration_number || '').trim(),
       allow_edit_declaration: payload.allow_edit_declaration !== false,
       shelf_life_months: Math.max(1, parseInt(payload.shelf_life_months || 24, 10)),
       default_mfd: String(payload.default_mfd || '').trim(),
       default_exp: String(payload.default_exp || '').trim(),
-      qr_url: String(payload.qr_url || '').trim(),
-      qr_caption: String(payload.qr_caption || '').trim(),
+      qr_url: String(payload.qr_url ?? defs.qr_url).trim(),
+      qr_caption: String(payload.qr_caption ?? defs.qr_caption).trim(),
       ean13_code: String(payload.ean13_code || '').replace(/\D/g, '').slice(0, 13),
-      page_width_mm: Number(payload.page_width_mm || 100),
-      page_height_mm: Number(payload.page_height_mm || 150),
-      box_width_mm: Number(payload.box_width_mm || 60),
-      barcode_width_mm: Number(payload.barcode_width_mm || 60),
-      barcode_height_mm: Number(payload.barcode_height_mm || 35),
+      page_width_mm: Number(payload.page_width_mm || defs.page_width_mm || 100),
+      page_height_mm: Number(payload.page_height_mm || defs.page_height_mm || 150),
+      box_width_mm: Number(payload.box_width_mm || defs.box_width_mm || 60),
+      barcode_width_mm: Number(payload.barcode_width_mm || defs.box_width_mm || 60),
+      barcode_height_mm: Number(payload.barcode_height_mm || defs.barcode_height_mm || 35),
       share_token: existing?.share_token || payload.share_token || this._generateToken('lbl'),
       is_active: payload.is_active !== false,
       created_at: existing?.created_at || nowIso,

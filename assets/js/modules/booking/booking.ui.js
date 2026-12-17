@@ -250,7 +250,7 @@ const BookingUI = {
   consumeUrlIntent() {
     try {
       const url = new URL(window.location.href);
-      const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'email-settings', 'warehouse-labels', 'events', 'event-overview', 'event-calls', 'event-invite', 'event-list', 'event-guests'];
+      const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'warehouse-labels', 'events', 'event-overview', 'event-calls', 'event-invite', 'event-list', 'event-guests'];
       const tabParam = url.searchParams.get('tab');
       const hashTab = (url.hash || '').replace(/^#/, '');
       if (tabParam && validTabs.includes(tabParam)) {
@@ -528,14 +528,12 @@ const BookingUI = {
     const tabMyBookings = document.getElementById('sidebar-tab-my-bookings');
     const tabTechnicians = document.getElementById('sidebar-tab-technicians');
     const tabUsers = document.getElementById('sidebar-tab-users');
-    const tabEmailSettings = document.getElementById('sidebar-tab-email-settings');
     const groupEvents = document.getElementById('sidebar-group-events');
 
     const mobileTimeline = document.getElementById('mobile-tab-timeline');
     const mobileApproval = document.getElementById('mobile-tab-approval');
     const mobileTechnicians = document.getElementById('mobile-tab-technicians');
     const mobileUsers = document.getElementById('mobile-tab-users');
-    const mobileEmailSettings = document.getElementById('mobile-tab-email-settings');
     const mobileGroupEvents = document.getElementById('mobile-group-events');
 
     const userRole = (BookingData.currentUser?.role || '').toLowerCase();
@@ -549,7 +547,7 @@ const BookingUI = {
     setElemVisible(tabTimeline, canViewSchedule);
     setElemVisible(mobileTimeline, canViewSchedule);
     const activeTabStr = String(this.activeTab || '');
-    const isCustomBottomCtx = activeTabStr.startsWith('event-') || activeTabStr === 'users' || activeTabStr === 'email-settings';
+    const isCustomBottomCtx = activeTabStr.startsWith('event-') || activeTabStr === 'users';
     const mobileBottomTimeline = document.getElementById('mobile-bottom-tab-timeline');
     if (mobileBottomTimeline && !isCustomBottomCtx) {
       mobileBottomTimeline.classList.toggle('hidden', !canViewSchedule);
@@ -584,9 +582,6 @@ const BookingUI = {
     setElemVisible(tabUsers, canViewUsers && isAdmin);
     setElemVisible(mobileUsers, canViewUsers && isAdmin);
 
-    setElemVisible(tabEmailSettings, canViewExtensions);
-    setElemVisible(mobileEmailSettings, canViewExtensions);
-
     const canAccessEvents = BookingData.isSuperAdmin() || BookingData.hasPermission('access_events');
     const canAccessLabels = BookingData.isSuperAdmin() || BookingData.hasPermission('access_warehouse_labels');
     const isEventAdmin = BookingData.isSuperAdmin();
@@ -606,9 +601,6 @@ const BookingUI = {
     const canSeeSettings = isAdmin && (canViewUsers || canManageUsers || BookingData.hasPermission('manage_permissions'));
     if (sideSettings) sideSettings.classList.toggle('hidden', !canSeeSettings);
     if (mobileSettings) mobileSettings.classList.toggle('hidden', !canSeeSettings);
-
-    const topEmailBtn = document.getElementById('top-menu-email-settings-btn');
-    if (topEmailBtn) topEmailBtn.classList.toggle('hidden', !isAdmin);
 
     // 2. Action Buttons Visibility across panels
     const btnQuickNew = document.getElementById('btn-quick-new-booking');
@@ -649,7 +641,6 @@ const BookingUI = {
     if (targetTab === 'approval' && !canViewApproval) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if (targetTab === 'technicians' && !canViewTechs) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if (targetTab === 'users' && (!canViewUsers || !isAdmin)) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
-    if (targetTab === 'email-settings' && !canViewExtensions) targetTab = 'my-bookings';
     if (targetTab === 'warehouse-labels' && !canAccessLabels) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if ((targetTab === 'event-list' || targetTab === 'event-calls' || targetTab === 'event-overview') && !canAccessEvents) {
       targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
@@ -661,23 +652,24 @@ const BookingUI = {
       this.switchTab(targetTab);
     }
 
-    // 4. Extensions & Unified Tools Accordion Visibility
+    // 4. Extensions & Unified Tools / Settings Accordion Visibility
     const sideExt = document.getElementById('sidebar-extensions-group');
     const mobileExt = document.getElementById('mobile-extensions-group');
     const sideToolsGroup = document.getElementById('sidebar-group-tools');
     const mobileToolsGroup = document.getElementById('mobile-group-tools');
+    const sideSettingsGroup = document.getElementById('sidebar-group-settings');
+    const mobileSettingsGroup = document.getElementById('mobile-group-settings');
     const overExt = document.getElementById('overview-extensions-group');
     const overTools = document.getElementById('overview-quick-tools-group');
-    if (sideExt) sideExt.classList.toggle('hidden', !canUseExtensions);
-    if (mobileExt) mobileExt.classList.add('hidden');
-    if (sideToolsGroup) sideToolsGroup.classList.toggle('hidden', !(canUseExtensions || canSeeSettings || canAccessLabels));
-    if (mobileToolsGroup) mobileToolsGroup.classList.toggle('hidden', !(canSeeSettings || canAccessLabels));
+    const canSeeTools = canUseExtensions || canAccessLabels;
+    if (sideExt) sideExt.classList.toggle('hidden', !canSeeTools);
+    if (mobileExt) mobileExt.classList.toggle('hidden', !canSeeTools);
+    if (sideToolsGroup) sideToolsGroup.classList.toggle('hidden', !canSeeTools);
+    if (mobileToolsGroup) mobileToolsGroup.classList.toggle('hidden', !canSeeTools);
+    if (sideSettingsGroup) sideSettingsGroup.classList.toggle('hidden', !canSeeSettings);
+    if (mobileSettingsGroup) mobileSettingsGroup.classList.toggle('hidden', !canSeeSettings);
     if (overTools) overTools.classList.toggle('hidden', !canUseExtensions);
     if (overExt) overExt.classList.toggle('hidden', !canViewExtensions);
-
-    if (targetTab === 'email-settings' && !canViewExtensions) {
-      this.switchTab('my-bookings');
-    }
 
     // 5. Toggle Floating Role Debug Bubble strictly based on granular capability
     const canAccessBubble = typeof BookingData !== 'undefined' && BookingData.canAccessDebugRoleSwitcher
@@ -958,10 +950,6 @@ const BookingUI = {
         return;
       }
       if (targetTab === 'users' && (!BookingData.hasPermission('view_users') || BookingData.currentUser?.role !== 'admin')) {
-        this.switchTab('my-bookings');
-        return;
-      }
-      if (targetTab === 'email-settings' && BookingData.currentUser?.role !== 'admin') {
         this.switchTab('my-bookings');
         return;
       }
@@ -1655,16 +1643,18 @@ const BookingUI = {
   _navGroupsOpen: {
     booking: true,
     events: false,
-    tools: false
+    tools: false,
+    settings: false
   },
 
   toggleNavGroup(groupKey, forceOpen = null) {
-    if (!['booking', 'events', 'tools'].includes(groupKey)) return;
+    if (!['booking', 'events', 'tools', 'settings'].includes(groupKey)) return;
     const nextState = forceOpen !== null ? Boolean(forceOpen) : !this._navGroupsOpen[groupKey];
     if (nextState) {
       this._navGroupsOpen.booking = groupKey === 'booking';
       this._navGroupsOpen.events = groupKey === 'events';
       this._navGroupsOpen.tools = groupKey === 'tools';
+      this._navGroupsOpen.settings = groupKey === 'settings';
     } else {
       this._navGroupsOpen[groupKey] = false;
     }
@@ -1676,18 +1666,27 @@ const BookingUI = {
       this._navGroupsOpen.booking = false;
       this._navGroupsOpen.events = true;
       this._navGroupsOpen.tools = false;
-    } else if (['users', 'email-settings', 'warehouse-labels'].includes(tabName)) {
+      this._navGroupsOpen.settings = false;
+    } else if (['warehouse-labels'].includes(tabName)) {
       this._navGroupsOpen.booking = false;
       this._navGroupsOpen.events = false;
       this._navGroupsOpen.tools = true;
+      this._navGroupsOpen.settings = false;
+    } else if (tabName === 'users') {
+      this._navGroupsOpen.booking = false;
+      this._navGroupsOpen.events = false;
+      this._navGroupsOpen.tools = false;
+      this._navGroupsOpen.settings = true;
     } else if (['timeline', 'approval', 'my-bookings', 'technicians'].includes(tabName)) {
       this._navGroupsOpen.booking = true;
       this._navGroupsOpen.events = false;
       this._navGroupsOpen.tools = false;
+      this._navGroupsOpen.settings = false;
     } else if (tabName === 'overview') {
       this._navGroupsOpen.booking = false;
       this._navGroupsOpen.events = false;
       this._navGroupsOpen.tools = false;
+      this._navGroupsOpen.settings = false;
     }
     this._renderNavGroupsState();
   },
@@ -1725,12 +1724,15 @@ const BookingUI = {
       overviewIconBox.classList.toggle('border-slate-200/80', !isOverviewActive);
     }
     const isEventTabActive = String(this.activeTab || '').startsWith('event-');
-    const isToolsTabActive = ['users', 'email-settings', 'warehouse-labels'].includes(this.activeTab);
+    const isToolsTabActive = ['warehouse-labels'].includes(this.activeTab);
+    const isSettingsTabActive = this.activeTab === 'users';
     const isBookingTabActive = ['timeline', 'approval', 'my-bookings', 'technicians'].includes(this.activeTab);
 
-    ['booking', 'events', 'tools'].forEach((key) => {
+    ['booking', 'events', 'tools', 'settings'].forEach((key) => {
       const open = Boolean(this._navGroupsOpen[key]);
-      const activeInGroup = key === 'events' ? isEventTabActive : (key === 'tools' ? isToolsTabActive : isBookingTabActive);
+      const activeInGroup = key === 'events'
+        ? isEventTabActive
+        : (key === 'tools' ? isToolsTabActive : (key === 'settings' ? isSettingsTabActive : isBookingTabActive));
       const isHighlighted = activeInGroup;
       const isLabelEmphasized = open || activeInGroup;
 
@@ -1789,7 +1791,6 @@ const BookingUI = {
     if (tabName === 'approval' && !canViewApproval) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
     if (tabName === 'technicians' && !canViewTechs) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
     if (tabName === 'users' && (!canViewUsers || BookingData.currentUser?.role !== 'admin')) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
-    if (tabName === 'email-settings' && BookingData.currentUser?.role !== 'admin') tabName = 'my-bookings';
     if (tabName === 'warehouse-labels' && !(BookingData.isSuperAdmin() || BookingData.hasPermission('access_warehouse_labels'))) tabName = 'my-bookings';
     if (tabName.startsWith('event-') && (BookingData.currentUser?.role === 'technician' || Boolean(BookingData.currentUser?.is_technician))) tabName = 'my-bookings';
 
@@ -1850,8 +1851,7 @@ const BookingUI = {
         isTechTitle ? 'Theo dõi các task được phân công cho bạn.' : 'Theo dõi toàn bộ yêu cầu hỗ trợ và trạng thái xử lý task.'
       ],
       technicians: ['Đội ngũ kỹ sư', 'Đội ngũ kỹ sư', 'Hồ sơ năng lực, khối lượng task và trạng thái sẵn sàng.'],
-      users: ['Người dùng & quyền', 'Người dùng & quyền', 'Phân quyền vai trò và tài khoản truy cập hệ thống.'],
-      'email-settings': ['Cấu hình Email & ICS', 'Email & lịch mời', 'Tùy chỉnh mẫu thông báo và lời mời Google Calendar.'],
+      users: ['Người dùng & quyền', 'Cài đặt / Người dùng & quyền', 'Phân quyền vai trò và tài khoản truy cập hệ thống.'],
       'warehouse-labels': ['In tem kho (100×150mm)', 'Tiện ích / In tem kho', 'Quản trị mẫu tem sản phẩm chuẩn vector EAN-13 và cấp link in riêng cho Kho.'],
       'event-list': ['Danh sách sự kiện', 'Sự kiện / Danh sách', 'Tạo mới, theo dõi tiến độ và bấm vào từng sự kiện để gọi mời & xem thống kê.'],
       'event-calls': ['Chi tiết sự kiện', 'Sự kiện / Chi tiết', 'Gọi mời khách, cập nhật trạng thái sự kiện, xem thống kê và xuất báo cáo.'],
@@ -1865,7 +1865,8 @@ const BookingUI = {
     const mobileModuleEl = document.getElementById('mobile-page-module');
     if (mobileModuleEl) {
       if (String(tabName || '').startsWith('event-')) mobileModuleEl.textContent = 'Sự kiện & Khách mời';
-      else if (tabName === 'users' || tabName === 'email-settings' || tabName === 'warehouse-labels') mobileModuleEl.textContent = 'Tiện ích & Cài đặt';
+      else if (tabName === 'users') mobileModuleEl.textContent = 'Cài đặt';
+      else if (tabName === 'warehouse-labels') mobileModuleEl.textContent = 'Tiện ích';
       else if (tabName === 'overview') mobileModuleEl.textContent = 'K-Workspace';
       else mobileModuleEl.textContent = 'Điều phối kỹ thuật';
     }
@@ -1909,7 +1910,6 @@ const BookingUI = {
     const myBookingsPanel = document.getElementById('panel-my-bookings');
     const techniciansPanel = document.getElementById('panel-technicians');
     const usersPanel = document.getElementById('panel-users');
-    const emailSettingsPanel = document.getElementById('panel-email-settings');
     const warehouseLabelsPanel = document.getElementById('panel-warehouse-labels');
     const eventsPanel = document.getElementById('panel-events');
 
@@ -1920,7 +1920,6 @@ const BookingUI = {
       'my-bookings': myBookingsPanel,
       technicians: techniciansPanel,
       users: usersPanel,
-      'email-settings': emailSettingsPanel,
       'warehouse-labels': warehouseLabelsPanel,
       'event-overview': eventsPanel,
       'event-calls': eventsPanel,
@@ -1989,7 +1988,7 @@ const BookingUI = {
 
     // Contextual FAB above fixed Bottom Bar
     if (fabWrap && fabBtn && fabLabel) {
-      if (hideBottomBar || tabName === 'email-settings') {
+      if (hideBottomBar) {
         fabWrap.classList.add('hidden');
       } else {
         let showFab = false;
@@ -2099,8 +2098,6 @@ const BookingUI = {
       this.renderTechnicians();
     } else if (this.activeTab === 'users') {
       this.renderUsers();
-    } else if (this.activeTab === 'email-settings') {
-      this.renderEmailSettings();
     } else if (this.activeTab === 'warehouse-labels' && window.LabelsUI) {
       LabelsUI.render();
     } else if (String(this.activeTab || '').startsWith('event-') && window.EventsUI) {
@@ -3709,7 +3706,7 @@ const BookingUI = {
 
   showQuickPeek(event, bookingId) {
     if (window.innerWidth < 1024) return;
-    if (document.querySelector('#detail-modal:not(.hidden), #booking-modal:not(.hidden), #tech-modal:not(.hidden), #email-test-modal:not(.hidden)')) {
+    if (document.querySelector('#detail-modal:not(.hidden), #booking-modal:not(.hidden), #tech-modal:not(.hidden)')) {
       this.hideQuickPeek(true);
       return;
     }
@@ -5407,209 +5404,6 @@ const BookingUI = {
   },
 
   // Users & RBAC methods extracted to booking.users.ui.js
-
-  // ==========================================
-  // EMAIL & GOOGLE CALENDAR CONFIGURATION CONTROLLER
-  // ==========================================
-  selectedEmailTemplateKey: 'tech_invite',
-
-  renderEmailSettings() {
-    const cfg = BookingData.emailSettings || {};
-    const senderEmailInput = document.getElementById('email-cfg-sender-email');
-    const senderNameInput = document.getElementById('email-cfg-sender-name');
-    const autoInviteCb = document.getElementById('email-cfg-auto-invite');
-    const autoNotifyCb = document.getElementById('email-cfg-auto-notify');
-    const mapsLinkCb = document.getElementById('email-cfg-maps-link');
-    const reminderSelect = document.getElementById('email-cfg-reminder-minutes');
-
-    if (senderEmailInput) senderEmailInput.value = cfg.senderEmail || 'dispatch.kcoffee@gmail.com';
-    if (senderNameInput) senderNameInput.value = cfg.senderName || 'Quản Lý Task K-Coffee Workspace';
-    if (autoInviteCb) autoInviteCb.checked = cfg.autoInviteOnApprove !== false;
-    if (autoNotifyCb) autoNotifyCb.checked = cfg.autoNotifyRequester !== false;
-    if (mapsLinkCb) mapsLinkCb.checked = cfg.includeGoogleMapsLink !== false;
-    if (reminderSelect) reminderSelect.value = String(cfg.calendarReminderMinutes || 60);
-
-    this.selectEmailTemplate(this.selectedEmailTemplateKey || 'tech_invite');
-  },
-
-  selectEmailTemplate(key) {
-    this.selectedEmailTemplateKey = key;
-    const cfg = BookingData.emailSettings || {};
-    const tpl = (cfg.templates && cfg.templates[key]) || {};
-
-    // 1. Update Template Tab Buttons
-    ['tech_invite', 'requester_approved', 'requester_rejected'].forEach(k => {
-      const btn = document.getElementById(`tpl-tab-${k}`);
-      if (btn) {
-        if (k === key) {
-          btn.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition-colors cursor-pointer';
-        } else {
-          btn.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer';
-        }
-      }
-    });
-
-    // 2. Fill inputs
-    const subjectInput = document.getElementById('email-tpl-subject');
-    const bodyTextarea = document.getElementById('email-tpl-body');
-    if (subjectInput) subjectInput.value = tpl.subject || '';
-    if (bodyTextarea) bodyTextarea.value = tpl.body || '';
-
-    // 3. Update Preview
-    this.updateLiveEmailPreview();
-  },
-
-  insertTagIntoTemplate(tag) {
-    const bodyTextarea = document.getElementById('email-tpl-body');
-    if (!bodyTextarea) return;
-    const start = bodyTextarea.selectionStart;
-    const end = bodyTextarea.selectionEnd;
-    const val = bodyTextarea.value;
-    bodyTextarea.value = val.substring(0, start) + tag + val.substring(end);
-    bodyTextarea.focus();
-    bodyTextarea.setSelectionRange(start + tag.length, start + tag.length);
-    this.updateLiveEmailPreview();
-  },
-
-  updateLiveEmailPreview() {
-    const senderEmail = document.getElementById('email-cfg-sender-email')?.value || 'dispatch.kcoffee@gmail.com';
-    const senderName = document.getElementById('email-cfg-sender-name')?.value || 'Quản Lý Task K-Coffee';
-    const subjectRaw = document.getElementById('email-tpl-subject')?.value || '';
-    const bodyRaw = document.getElementById('email-tpl-body')?.value || '';
-
-    const senderEmailLabel = document.getElementById('preview-sender-email-label');
-    const senderNameLabel = document.getElementById('preview-sender-name-label');
-    const mockSubject = document.getElementById('preview-mock-subject');
-    const mockBody = document.getElementById('preview-mock-body');
-    const calCard = document.getElementById('preview-calendar-invite-card');
-
-    if (senderEmailLabel) senderEmailLabel.textContent = senderEmail;
-    if (senderNameLabel) senderNameLabel.textContent = senderName;
-
-    // Sample substitution values
-    const sampleVals = {
-      booking_id: 'BK-187897',
-      title: 'Bảo dưỡng định kỳ hệ thống POS & Espresso',
-      tech_name: 'Nguyễn Văn An',
-      tech_phone: '0901234567',
-      date_range: '20/11/2026 - 21/11/2026 (2 ngày)',
-      location: 'K-Coffee Flagship Quận 1, 128 Hai Bà Trưng, TP.HCM',
-      requester_name: 'Trần Minh Quân (PM)',
-      requester_email: 'pm.quan@kcoffee.vn',
-      approver_name: 'Phạm Hoàng Long (Lead Tech)',
-      notes: 'Mang theo bộ dụng cụ áp suất và linh kiện van thay thế dự phòng.',
-      reason: 'Trùng lịch bảo trì đột xuất tại khu vực trung tâm.'
-    };
-
-    const replaceTags = (text) => {
-      let res = text;
-      Object.keys(sampleVals).forEach(k => {
-        res = res.split(`{${k}}`).join(sampleVals[k]);
-      });
-      return res;
-    };
-
-    if (mockSubject) mockSubject.textContent = replaceTags(subjectRaw);
-    if (mockBody) mockBody.textContent = replaceTags(bodyRaw);
-
-    if (calCard) {
-      calCard.classList.toggle('hidden', this.selectedEmailTemplateKey !== 'tech_invite');
-    }
-  },
-
-  saveEmailSettingsFromForm() {
-    const senderEmail = document.getElementById('email-cfg-sender-email')?.value?.trim();
-    const senderName = document.getElementById('email-cfg-sender-name')?.value?.trim();
-    const autoInviteOnApprove = document.getElementById('email-cfg-auto-invite')?.checked;
-    const autoNotifyRequester = document.getElementById('email-cfg-auto-notify')?.checked;
-    const includeGoogleMapsLink = document.getElementById('email-cfg-maps-link')?.checked;
-    const reminderMinutes = parseInt(document.getElementById('email-cfg-reminder-minutes')?.value || '60', 10);
-
-    const subject = document.getElementById('email-tpl-subject')?.value?.trim();
-    const body = document.getElementById('email-tpl-body')?.value?.trim();
-
-    if (!senderEmail || !senderName) {
-      Toast.show('Vui lòng điền đầy đủ Email và Tên hiển thị người gửi!', 'error');
-      return;
-    }
-
-    const currentKey = this.selectedEmailTemplateKey || 'tech_invite';
-    const currentTemplates = { ...(BookingData.emailSettings?.templates || {}) };
-    if (!currentTemplates[currentKey]) currentTemplates[currentKey] = {};
-    currentTemplates[currentKey].subject = subject;
-    currentTemplates[currentKey].body = body;
-
-    if (window.SystemLoader) {
-      window.SystemLoader.show('Đang lưu cấu hình hệ thống…', 'Đang ghi nhận thiết lập Email & Google Calendar…');
-    }
-
-    BookingData.saveEmailSettings({
-      senderEmail,
-      senderName,
-      autoInviteOnApprove,
-      autoNotifyRequester,
-      includeGoogleMapsLink,
-      calendarReminderMinutes: reminderMinutes,
-      templates: currentTemplates
-    });
-
-    if (window.SystemLoader) {
-      window.SystemLoader.hide(350);
-    }
-
-    Toast.show('Đã lưu cấu hình email và mẫu lời mời Google Calendar thành công!', 'success', 'Cấu hình hoàn tất');
-  },
-
-  openSendTestModal() {
-    const modal = document.getElementById('email-test-modal');
-    const targetEmailInput = document.getElementById('email-test-target-email');
-    const selectTpl = document.getElementById('email-test-template-select');
-    if (selectTpl) selectTpl.value = this.selectedEmailTemplateKey || 'tech_invite';
-    if (targetEmailInput) targetEmailInput.value = BookingData.currentUser?.email || '';
-    if (modal) {
-      if (window.App && App.openModalEl) App.openModalEl(modal);
-      else {
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-    }
-  },
-
-  closeSendTestModal() {
-    const modal = document.getElementById('email-test-modal');
-    if (modal) {
-      if (window.App && App.closeModalEl) App.closeModalEl(modal);
-      else {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-    }
-  },
-
-  sendTestEmail(e) {
-    if (e && e.preventDefault) e.preventDefault();
-    const targetEmail = document.getElementById('email-test-target-email')?.value?.trim();
-    const tplKey = document.getElementById('email-test-template-select')?.value || 'tech_invite';
-
-    if (!targetEmail) {
-      Toast.show('Vui lòng nhập email người nhận thử nghiệm!', 'error');
-      return;
-    }
-
-    const tplNames = {
-      tech_invite: 'Lời mời lịch cho kỹ sư (.ics)',
-      requester_approved: 'Thông báo Duyệt Task gửi PM',
-      requester_rejected: 'Thông báo Từ Chối Task gửi PM'
-    };
-
-    if (window.SystemLoader) {
-      window.SystemLoader.show('Đang phát thư thử nghiệm…', `Đang gửi mẫu tới ${targetEmail}…`);
-      window.SystemLoader.hide(400);
-    }
-
-    this.closeSendTestModal();
-    Toast.show(`Đã phát thư thử nghiệm [${tplNames[tplKey]}] tới hộp thư ${targetEmail} thành công!`, 'success', 'Đã gửi mô phỏng');
-  },
 
   downloadIcs(bookingId) {
     const b = BookingData.bookings.find(item => item.booking_id === bookingId);
