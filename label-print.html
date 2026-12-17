@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex, nofollow">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700&family=Inter:wght@400;500;600;700&family=Roboto+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700&family=Barlow:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
@@ -33,11 +33,13 @@
         width: 100mm !important;
       }
       .k-label-page {
-        width: 100mm !important;
-        height: 148mm !important;
-        max-height: 148mm !important;
-        margin: 0 !important;
-        padding: 2.5mm 4mm !important;
+        width: 100% !important;
+        max-width: 100mm !important;
+        height: 98vh !important;
+        max-height: 98vh !important;
+        margin: 0 auto !important;
+        padding: 1.5mm 3mm !important;
+        gap: 1.5mm !important;
         box-shadow: none !important;
         break-inside: avoid !important;
         page-break-inside: avoid !important;
@@ -64,7 +66,6 @@
           <p id="wh-page-subtitle" class="text-xs font-semibold text-slate-700 mt-1">Đang tải mẫu tem...</p>
         </div>
       </div>
-      <span id="wh-size-badge" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200/80 text-[11px] font-mono font-medium text-slate-600 shrink-0">100×150mm</span>
     </div>
 
     <!-- Error / Locked State -->
@@ -106,26 +107,20 @@
                 <input id="wh-input-exp" type="date" onchange="WarehousePrint.syncPreview()" class="w-full h-10 px-3 rounded-xl bg-slate-100/80 focus:bg-white border border-transparent focus:border-slate-300 focus:outline-none text-sm font-mono text-slate-900">
               </div>
             </div>
-
-            <div>
-              <label for="wh-input-copies" class="block text-xs font-medium text-slate-700 mb-1">Số lượng bản in (trang 100×150mm)</label>
-              <input id="wh-input-copies" type="number" min="1" max="200" value="1" oninput="WarehousePrint.preparePrintPages()" class="w-full h-10 px-3 rounded-xl bg-slate-100/80 focus:bg-white border border-transparent focus:border-slate-300 focus:outline-none text-sm font-mono text-slate-900">
-            </div>
           </div>
         </div>
 
-        <div class="pt-3 border-t border-slate-100 space-y-2">
-          <button type="button" onclick="WarehousePrint.printNow()" class="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-sm font-medium shadow-2xs flex items-center justify-center gap-2 cursor-pointer transition-colors">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-            <span>In tem ngay / Lưu PDF (100×150mm)</span>
+        <div class="pt-3 border-t border-slate-100">
+          <button id="wh-btn-download-pdf" type="button" onclick="WarehousePrint.downloadPdf()" class="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-sm font-medium shadow-2xs flex items-center justify-center gap-2 cursor-pointer transition-colors">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span>Tải PDF</span>
           </button>
-          <p class="text-[11px] text-slate-400 text-center">Khi in chọn khổ giấy <strong>100×150mm</strong>, lề <strong>None (0)</strong> để khớp tem nhiệt.</p>
         </div>
       </div>
 
-      <!-- Right: Live 1:1 Vector Preview -->
+      <!-- Right: Live Vector Preview -->
       <div class="lg:col-span-7 bg-slate-50/70 p-5 sm:p-6 flex flex-col items-center justify-center overflow-auto">
-        <div class="text-[11px] font-medium text-slate-500 mb-3">Xem trước bản in thực tế (Vector 100×150mm)</div>
+        <div class="text-[11px] font-medium text-slate-500 mb-3">Xem trước tem</div>
         <div id="wh-live-preview" class="bg-white border border-slate-200/90 shadow-sm origin-top scale-[0.85] sm:scale-95"></div>
       </div>
     </div>
@@ -159,7 +154,6 @@
         document.getElementById('wh-page-subtitle').textContent = tpl.product_name_vi;
         document.getElementById('wh-product-title').textContent = tpl.product_name_vi;
         document.getElementById('wh-product-meta').textContent = [tpl.product_name_en, tpl.net_weight, tpl.ean13_code ? `EAN-13: ${tpl.ean13_code}` : ''].filter(Boolean).join(' · ');
-        document.getElementById('wh-size-badge').textContent = `${tpl.page_width_mm || 100}×${tpl.page_height_mm || 150}mm`;
 
         const declInput = document.getElementById('wh-input-decl');
         declInput.value = tpl.declaration_number || '';
@@ -201,12 +195,11 @@
 
       preparePrintPages() {
         if (!this.tpl) return;
-        const copies = Math.min(200, Math.max(1, parseInt(document.getElementById('wh-input-copies').value || 1, 10)));
         const dyn = this.getDynamicValues();
         const pageHtml = LabelsRenderer.renderLabelSheetHtml(this.tpl, dyn);
         const printRoot = document.getElementById('print-pages-root');
         if (printRoot) {
-          printRoot.innerHTML = Array.from({ length: copies }).map(() => pageHtml).join('');
+          printRoot.innerHTML = pageHtml;
         }
       },
 
@@ -224,6 +217,105 @@
           copies
         });
         window.print();
+      },
+
+      _loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+          if (document.querySelector(`script[src="${src}"]`)) return resolve();
+          const s = document.createElement('script');
+          s.src = src;
+          s.onload = resolve;
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+      },
+
+      async downloadPdf() {
+        if (!this.tpl) return;
+        const btn = document.getElementById('wh-btn-download-pdf');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = '<span>Đang tạo PDF...</span>';
+        }
+        try {
+          if (!window.html2canvas) {
+            await this._loadScriptOnce('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
+          }
+          if (!window.jspdf) {
+            await this._loadScriptOnce('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+          }
+          const targetEl = document.querySelector('#wh-live-preview .k-label-page');
+          if (!targetEl) throw new Error('Không tìm thấy khung xem trước tem');
+
+          const pageW = Number(this.tpl.page_width_mm || 100);
+          const pageH = Number(this.tpl.page_height_mm || 150);
+          const dyn = this.getDynamicValues();
+
+          // Pre-rasterize SVG <img> elements (e.g. images/qr-kcoffee.svg) so html2canvas never crops viewBox-only SVGs
+          const svgPngMap = new Map();
+          const svgImgs = Array.from(targetEl.querySelectorAll('img')).filter(img => /\.svg(\?|$)/i.test(img.getAttribute('src') || ''));
+          await Promise.all(svgImgs.map(async (img) => {
+            const src = img.getAttribute('src');
+            if (!src || svgPngMap.has(src)) return;
+            try {
+              const bmpImg = new Image();
+              bmpImg.crossOrigin = 'anonymous';
+              await new Promise((res, rej) => {
+                bmpImg.onload = res;
+                bmpImg.onerror = rej;
+                bmpImg.src = src;
+              });
+              const c = document.createElement('canvas');
+              c.width = 480;
+              c.height = 480;
+              const ctx = c.getContext('2d');
+              ctx.drawImage(bmpImg, 0, 0, 480, 480);
+              svgPngMap.set(src, c.toDataURL('image/png'));
+            } catch (_) {}
+          }));
+
+          const canvas = await window.html2canvas(targetEl, {
+            scale: 4,
+            backgroundColor: '#ffffff',
+            useCORS: true,
+            logging: false,
+            onclone: (clonedDoc) => {
+              clonedDoc.querySelectorAll('#wh-live-preview .k-label-page img').forEach((cImg) => {
+                const origSrc = cImg.getAttribute('src');
+                if (origSrc && svgPngMap.has(origSrc)) {
+                  cImg.setAttribute('src', svgPngMap.get(origSrc));
+                }
+              });
+            }
+          });
+          const imgData = canvas.toDataURL('image/png');
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF({
+            orientation: pageW > pageH ? 'landscape' : 'portrait',
+            unit: 'mm',
+            format: [pageW, pageH]
+          });
+          doc.addImage(imgData, 'PNG', 0, 0, pageW, pageH, undefined, 'FAST');
+          const slug = (this.tpl.sku_code || this.tpl.share_token || 'tem-kho').replace(/[^a-zA-Z0-9_-]+/g, '-');
+          doc.save(`${slug}-${dyn.mfd_value || 'label'}.pdf`);
+
+          LabelsData.recordPrintLog({
+            template_id: this.tpl.id,
+            product_name_vi: this.tpl.product_name_vi,
+            declaration_number: dyn.declaration_number,
+            mfd_value: dyn.mfd_value,
+            exp_value: dyn.exp_value,
+            copies: 1
+          });
+        } catch (err) {
+          alert('Không thể tạo PDF trực tiếp: ' + (err?.message || 'Vui lòng dùng nút In trực tiếp'));
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+          }
+        }
       }
     };
 

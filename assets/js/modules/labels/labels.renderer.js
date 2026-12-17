@@ -71,12 +71,12 @@ const LabelsRenderer = {
     }
     bits += '101'; // Right guard
 
-    // 95 modules + quiet zones (left 11, right 7 => total 113 units)
-    const leftQuiet = 11;
-    const totalW = 113;
-    const svgH = 74;
-    const barTop = 3;
-    const shortBarH = 57;
+    // 95 modules + quiet zones (left 9, right 4 => total 108 units)
+    const leftQuiet = 9;
+    const totalW = 108;
+    const svgH = 69;
+    const barTop = 0;
+    const shortBarH = 54;
     const guardBarH = 64;
 
     const isGuardPos = (idx) =>
@@ -101,12 +101,12 @@ const LabelsRenderer = {
     const rightDigits = code.slice(7, 13);
 
     return `
-      <svg viewBox="0 0 ${totalW} ${svgH}" width="100%" height="100%" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid meet" role="img" aria-label="EAN-13 ${code}">
+      <svg viewBox="0 0 ${totalW} ${svgH}" width="100%" height="100%" style="width:100%;height:100%;display:block;" preserveAspectRatio="none" role="img" aria-label="EAN-13 ${code}">
         <rect x="0" y="0" width="${totalW}" height="${svgH}" fill="#ffffff"/>
         ${rects.join('')}
-        <text x="5.5" y="70" font-family="'Roboto Condensed', 'Inter', Arial, sans-serif" font-size="9.5" font-weight="600" fill="#0f172a" text-anchor="middle">${code[0]}</text>
-        <text x="35" y="70" font-family="'Roboto Condensed', 'Inter', Arial, sans-serif" font-size="9.5" font-weight="600" letter-spacing="1.1" fill="#0f172a" text-anchor="middle">${leftDigits}</text>
-        <text x="81" y="70" font-family="'Roboto Condensed', 'Inter', Arial, sans-serif" font-size="9.5" font-weight="600" letter-spacing="1.1" fill="#0f172a" text-anchor="middle">${rightDigits}</text>
+        <text x="4.8" y="63.5" font-family="'OCR-B', 'OCRB', 'Inter', 'Roboto', Arial, sans-serif" font-size="9.8" font-weight="400" fill="#0f172a" text-anchor="middle">${code[0]}</text>
+        <text x="33" y="63.5" font-family="'OCR-B', 'OCRB', 'Inter', 'Roboto', Arial, sans-serif" font-size="9.8" font-weight="400" letter-spacing="0.85" fill="#0f172a" text-anchor="middle">${leftDigits}</text>
+        <text x="79" y="63.5" font-family="'OCR-B', 'OCRB', 'Inter', 'Roboto', Arial, sans-serif" font-size="9.8" font-weight="400" letter-spacing="0.85" fill="#0f172a" text-anchor="middle">${rightDigits}</text>
       </svg>
     `;
   },
@@ -197,86 +197,107 @@ const LabelsRenderer = {
       .map(s => s.trim())
       .filter(Boolean);
 
+    // Format caption: bold brand prefix before "/" and "K COFFEE" in right part (e.g. "KCOFFEE.VN / K COFFEE APP")
+    const rawCaption = String(tpl.qr_caption || '').trim();
+    const captionHtml = rawCaption.includes('/')
+      ? (() => {
+          const [leftPart, ...rest] = rawCaption.split('/');
+          const rightEsc = this._esc(rest.join('/').trim()).replace(/\b(K\s+COFFEE)\b/gi, '<span style="font-weight:800;">$1</span>');
+          return `<span style="font-weight:800;">${this._esc(leftPart.trim())}</span><span style="font-weight:500;"> / ${rightEsc}</span>`;
+        })()
+      : `<span style="font-weight:800;">${this._esc(rawCaption)}</span>`;
+
+    // Strict 4-level print typography scale for 60mm label:
+    // Title: 11pt | Sub-title EN: 8.5pt | Body & Data: 7pt | Meta & Address: 5.8pt
     return `
-      <div class="k-label-page bg-white flex flex-col items-center justify-center select-none overflow-hidden box-border"
-           style="width:${pageW}mm; height:${pageH}mm; padding:3.5mm 4mm; gap:2.2mm; font-family:'Barlow Condensed','Roboto Condensed','Inter',sans-serif; color:#0f172a;">
+      <div class="k-label-page bg-white flex flex-col items-center justify-start select-none overflow-hidden box-border"
+           style="width:${pageW}mm; height:${pageH}mm; padding:3.5mm 4mm; gap:1.2mm; font-family:'Barlow Condensed','Barlow','Inter',sans-serif; color:#0f172a;">
         <!-- UPPER INFO BOX (60mm width) -->
         <div class="bg-white box-border flex flex-col items-center justify-between"
-             style="width:${boxW}mm; flex:1 1 0%; min-height:0; border:0.35mm solid #334155; border-radius:3.2mm; padding:2.1mm 2.6mm 1.8mm;">
+             style="width:${boxW}mm; min-height:0; border:0.25mm solid #475569; border-radius:3.6mm; padding:2.9mm 1.5mm 2.6mm; gap:1mm;">
+          <!-- Block 1: Product Title + Weight -->
           <div class="w-full text-center">
-            <div style="font-size:10pt; font-weight:800; line-height:1.1; letter-spacing:0.01em;">
+            <div style="font-family:'Barlow','Inter',sans-serif; font-size:10pt; font-weight:800; line-height:1;">
               ${this._esc(tpl.product_name_vi || 'TÊN SẢN PHẨM')}
             </div>
             ${tpl.product_name_en ? `
-              <div style="font-size:8.2pt; font-weight:700; font-style:italic; line-height:1.12; margin-top:0.4mm;">
+              <div style="font-family:'Barlow','Inter',sans-serif; font-size:9.5pt; font-weight:700; font-style:italic; margin-top:0.5mm; line-height:1;">
                 ${this._esc(tpl.product_name_en)}
               </div>
             ` : ''}
             ${tpl.net_weight ? `
-              <div style="font-size:6.5pt; font-weight:700; font-style:italic; line-height:1.16; margin-top:0.3mm;">
+              <div style="font-family:'Barlow Condensed','Barlow',sans-serif; font-size:6pt; font-weight:700; font-style:italic; line-height:1; margin-top:0.5mm;">
                 ${this._esc(tpl.net_weight)}
               </div>
             ` : ''}
           </div>
 
+          <!-- Block 2: Ingredients -->
           ${ingredients.length ? `
-            <div class="w-full text-left" style="margin-top:0.9mm;">
-              <div style="font-size:6.3pt; font-weight:700; line-height:1.18;">
+            <div class="w-full text-left" style="padding:0 4mm;">
+              <div style="font-size:7.5pt; font-weight:700; line-height:1.2;">
                 ${this._esc(tpl.ingredients_title || 'Sản phẩm bên trong bao gồm')}
               </div>
-              <div style="font-size:5.9pt; font-weight:500; line-height:1.2; margin-top:0.25mm;">
+              <div style="font-size:7.5pt; font-weight:500; line-height:1.3;">
                 ${ingredients.map(line => `<div>${this._esc(line)}</div>`).join('')}
               </div>
             </div>
           ` : ''}
 
-          <div class="w-full text-center" style="margin-top:0.9mm;">
+          <!-- Block 3: Distributor + Manufacturer + Storage Note -->
+          <div class="w-full text-center">
             ${tpl.distributor_name ? `
-              <div style="font-size:5.5pt; font-weight:500; line-height:1.14;">${this._esc(tpl.distributor_label || 'Phân Phối Bởi')}</div>
-              <div style="font-size:6.3pt; font-weight:800; line-height:1.14;">${this._esc(tpl.distributor_name)}</div>
-              ${tpl.distributor_address ? `<div style="font-size:5pt; font-weight:500; line-height:1.14;">${this._esc(tpl.distributor_address)}</div>` : ''}
+              <div style="font-size:7pt; font-weight:500; line-height:1;">${this._esc(tpl.distributor_label || 'Phân Phối Bởi')}</div>
+              <div style="font-size:7.2pt; font-weight:800; line-height:1.3; margin-top:0.2mm;">${this._esc(tpl.distributor_name)}</div>
+              ${tpl.distributor_address ? `<div style="font-size:6.4pt; font-weight:500; line-height:1.2;">${this._esc(tpl.distributor_address)}</div>` : ''}
             ` : ''}
 
             ${tpl.manufacturer_name ? `
-              <div style="font-size:5.5pt; font-weight:500; line-height:1.14; margin-top:0.7mm;">${this._esc(tpl.manufacturer_label || 'Sản Xuất & Đóng Gói Tại')}</div>
-              <div style="font-size:6.3pt; font-weight:800; line-height:1.14;">${this._esc(tpl.manufacturer_name)}</div>
-              ${tpl.manufacturer_address ? `<div style="font-size:5pt; font-weight:500; line-height:1.14;">${this._esc(tpl.manufacturer_address)}</div>` : ''}
+              <div style="font-size:7pt; font-weight:500; line-height:1.35;">${this._esc(tpl.manufacturer_label || 'Sản Xuất & Đóng Gói Tại')}</div>
+              <div style="font-size:7.2pt; font-weight:800; line-height:1.2; margin-top:0.2mm;">${this._esc(tpl.manufacturer_name)}</div>
+              ${tpl.manufacturer_address ? `<div style="font-size:6pt; font-weight:500; line-height:1; margin-top:0.2mm;">${this._esc(tpl.manufacturer_address)}</div>` : ''}
+            ` : ''}
+
+            ${storageLines.length ? `
+              <div class="w-full text-center" style="margin-top:1mm;">
+                ${storageLines.map((l, idx) => {
+                  const isEdgeBold = idx === 0 || idx === storageLines.length - 1;
+                  const lh = idx === 0 ? '1' : '1.2';
+                  return `<div style="font-weight:${isEdgeBold ? '700' : '500'}; font-size:6.5pt; line-height:${lh};">${this._esc(l)}</div>`;
+                }).join('')}
+              </div>
             ` : ''}
           </div>
 
-          ${storageLines.length ? `
-            <div class="w-full text-center" style="margin-top:0.8mm; font-size:5.4pt; font-weight:700; line-height:1.18;">
-              ${storageLines.map(l => `<div>${this._esc(l)}</div>`).join('')}
-            </div>
-          ` : ''}
-
-          <!-- DYNAMIC FIELDS: SỐ CÔNG BỐ, NSX / MFD, HSD / EXP -->
-          <div class="w-full" style="margin-top:0.9mm; padding:0 1.8mm; font-size:6.5pt; line-height:1.28;">
-            <div style="display:flex; align-items:baseline; gap:1.5mm;">
-              <span style="width:17mm; font-weight:700; flex-shrink:0;">SỐ CÔNG BỐ</span>
-              <span style="font-weight:700;">:</span>
-              <span style="font-weight:600; font-family:'Inter',sans-serif; font-size:6.3pt;">${this._esc(declaration || '---')}</span>
-            </div>
-            <div style="display:flex; align-items:baseline; gap:1.5mm;">
-              <span style="width:17mm; font-weight:700; flex-shrink:0;">NSX / MFD</span>
-              <span style="font-weight:700;">:</span>
-              <span style="font-weight:600; font-family:'Inter',sans-serif; font-size:6.3pt; font-variant-numeric:tabular-nums;">${this._esc(mfdDisplay)}</span>
-            </div>
-            <div style="display:flex; align-items:baseline; gap:1.5mm;">
-              <span style="width:17mm; font-weight:700; flex-shrink:0;">HSD / EXP</span>
-              <span style="font-weight:700;">:</span>
-              <span style="font-weight:600; font-family:'Inter',sans-serif; font-size:6.3pt; font-variant-numeric:tabular-nums;">${this._esc(expDisplay)}</span>
+          <!-- Block 4: Dynamic Fields (tight colon alignment) -->
+          <div class="w-full flex justify-center">
+            <div style="font-size:6.2pt; line-height:1.3; width:32mm; margin-top:0.5mm;">
+              <div style="display:flex; align-items:baseline; gap:1.2mm;">
+                <span style="width:10mm; font-weight:700; flex-shrink:0;">SỐ CÔNG BỐ</span>
+                <span style="font-weight:700;">:</span>
+                <span style="font-weight:500; font-family:'Times New Roman','Lora',Georgia,serif; font-size:7pt;">${this._esc(declaration || '---')}</span>
+              </div>
+              <div style="display:flex; align-items:baseline; gap:1.2mm; margin-top:0.5mm;">
+                <span style="width:10mm; font-weight:700; flex-shrink:0;">NSX / MFD</span>
+                <span style="font-weight:700;">:</span>
+                <span style="font-weight:500; font-family:'Times New Roman','Lora',Georgia,serif; font-size:7pt; font-variant-numeric:tabular-nums;">${this._esc(mfdDisplay)}</span>
+              </div>
+              <div style="display:flex; align-items:baseline; gap:1.2mm; margin-top:0.5mm;">
+                <span style="width:10mm; font-weight:700; flex-shrink:0;">HSD / EXP</span>
+                <span style="font-weight:700;">:</span>
+                <span style="font-weight:500; font-family:'Times New Roman','Lora',Georgia,serif; font-size:7pt; font-variant-numeric:tabular-nums;">${this._esc(expDisplay)}</span>
+              </div>
             </div>
           </div>
 
-          <!-- QR CODE + CAPTION -->
-          <div class="w-full flex flex-col items-center" style="margin-top:0.9mm;">
-            <div style="width:14.5mm; height:14.5mm;">
+          <!-- Block 5: QR Code + Caption -->
+          <div class="w-full flex flex-col items-center" style="margin-top:2mm;">
+            <div style="width:16mm; height:16mm;">
               ${this.generateQrSvgSync(tpl.qr_url)}
             </div>
-            ${tpl.qr_caption ? `
-              <div style="font-size:6.5pt; font-weight:800; letter-spacing:0.03em; margin-top:0.6mm;">
-                ${this._esc(tpl.qr_caption)}
+            ${rawCaption ? `
+              <div style="font-family:'Barlow','Inter',sans-serif; font-size:7.2pt; letter-spacing:0.02em; margin-top:1.3mm;">
+                ${captionHtml}
               </div>
             ` : ''}
           </div>
@@ -284,7 +305,7 @@ const LabelsRenderer = {
 
         <!-- LOWER BARCODE BOX (60mm x 35mm) -->
         <div class="bg-white box-border flex items-center justify-center overflow-hidden"
-             style="width:${bcW}mm; height:${bcH}mm; flex-shrink:0; border:0.35mm solid #334155; border-radius:3.2mm; padding:1.6mm 2.2mm;">
+             style="width:${bcW}mm; height:${bcH}mm; flex-shrink:0; border:0.25mm solid #475569; border-radius:3.6mm; padding:0 2mm 1.5mm;">
           ${this.generateEan13Svg(tpl.ean13_code)}
         </div>
       </div>

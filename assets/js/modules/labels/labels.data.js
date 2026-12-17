@@ -117,16 +117,25 @@ const LabelsData = {
     return this.templates;
   },
 
+  _uuid() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+    });
+  },
+
+  _isUuid(val) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(val || ''));
+  },
+
   async fetchByShareToken(token) {
     const cleanToken = String(token || '').trim();
     if (!cleanToken) return null;
 
-    // 1. Check local storage first (works 100% locally)
-    const localList = this._readLocalTemplates();
-    const localHit = localList.find(t => String(t.share_token) === cleanToken || String(t.id) === cleanToken);
-    if (localHit) return localHit;
-
-    // 2. Fallback to Supabase if available online
+    // 1. Query Supabase first when online so admin lock/unlock & edits reflect immediately
     const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
     if (client) {
       try {
@@ -139,6 +148,11 @@ const LabelsData = {
         if (!error && data) return data;
       } catch (_) {}
     }
+
+    // 2. Fallback to localStorage (offline / local dev)
+    const localList = this._readLocalTemplates();
+    const localHit = localList.find(t => String(t.share_token) === cleanToken || String(t.id) === cleanToken);
+    if (localHit) return localHit;
     return null;
   },
 
@@ -148,7 +162,7 @@ const LabelsData = {
     const existing = isEdit ? this.templates.find(t => String(t.id) === String(payload.id)) : null;
 
     const record = {
-      id: existing?.id || `lbl-${Date.now().toString(36)}`,
+      id: (existing?.id && this._isUuid(existing.id)) ? existing.id : this._uuid(),
       sku_code: String(payload.sku_code || '').trim(),
       product_name_vi: String(payload.product_name_vi || '').trim(),
       product_name_en: String(payload.product_name_en || '').trim(),
@@ -183,8 +197,26 @@ const LabelsData = {
       updated_at: nowIso
     };
 
+    const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
+    if (client) {
+      try {
+        const dbPayload = { ...record };
+        if (existing && !this._isUuid(existing.id)) {
+          delete dbPayload.id;
+        }
+        const { data, error } = await client
+          .from('warehouse_label_templates')
+          .upsert(dbPayload, { onConflict: 'share_token' })
+          .select()
+          .maybeSingle();
+        if (!error && data) {
+          record.id = data.id;
+        }
+      } catch (_) {}
+    }
+
     if (existing) {
-      this.templates = this.templates.map(t => (String(t.id) === String(record.id) ? record : t));
+      this.templates = this.templates.map(t => (String(t.id) === String(existing.id) ? record : t));
     } else {
       this.templates = [record, ...this.templates];
     }
@@ -198,6 +230,15 @@ const LabelsData = {
     target.is_active = !target.is_active;
     target.updated_at = new Date().toISOString();
     this._writeLocalTemplates(this.templates);
+
+    const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
+    if (client && this._isUuid(target.id)) {
+      try {
+        await client.from('warehouse_label_templates')
+          .update({ is_active: target.is_active, updated_at: target.updated_at })
+          .eq('id', target.id);
+      } catch (_) {}
+    }
     return target;
   },
 
@@ -207,18 +248,34 @@ const LabelsData = {
     target.share_token = this._generateToken('lbl');
     target.updated_at = new Date().toISOString();
     this._writeLocalTemplates(this.templates);
+
+    const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
+    if (client && this._isUuid(target.id)) {
+      try {
+        await client.from('warehouse_label_templates')
+          .update({ share_token: target.share_token, updated_at: target.updated_at })
+          .eq('id', target.id);
+      } catch (_) {}
+    }
     return target;
   },
 
   async deleteTemplate(id) {
+    const target = this.templates.find(t => String(t.id) === String(id));
     this.templates = this.templates.filter(t => String(t.id) !== String(id));
     this._writeLocalTemplates(this.templates);
+
+    const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
+    if (client && target && this._isUuid(target.id)) {
+      try {
+        await client.from('warehouse_label_templates').delete().eq('id', target.id);
+      } catch (_) {}
+    }
   },
 
   recordPrintLog(entry) {
-    const logs = this._readLocalLogs();
-    logs.unshift({
-      id: `log-${Date.now().toString(36)}`,
+    const logRow = {
+      id: this._uuid(),
       template_id: entry.template_id,
       product_name_vi: entry.product_name_vi || '',
       declaration_number: entry.declaration_number || '',
@@ -226,9 +283,24 @@ const LabelsData = {
       exp_value: entry.exp_value || '',
       copies: Math.max(1, parseInt(entry.copies || 1, 10)),
       printed_at: new Date().toISOString()
-    });
+    };
+    const logs = this._readLocalLogs();
+    logs.unshift(logRow);
     this.printLogs = logs;
     this._writeLocalLogs(logs);
+
+    const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
+    if (client && this._isUuid(entry.template_id)) {
+      try {
+        client.from('warehouse_label_print_logs').insert({
+          template_id: entry.template_id,
+          declaration_number: logRow.declaration_number,
+          mfd_value: logRow.mfd_value,
+          exp_value: logRow.exp_value,
+          copies: logRow.copies
+        }).then(() => {});
+      } catch (_) {}
+    }
   }
 };
 

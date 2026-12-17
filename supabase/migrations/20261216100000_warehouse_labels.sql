@@ -57,7 +57,15 @@ drop policy if exists "Public can read active label templates" on public.warehou
 create policy "Public can read active label templates"
   on public.warehouse_label_templates
   for select
+  to anon, authenticated
   using (is_active = true);
+
+drop policy if exists "Authenticated users can read all label templates" on public.warehouse_label_templates;
+create policy "Authenticated users can read all label templates"
+  on public.warehouse_label_templates
+  for select
+  to authenticated
+  using (true);
 
 -- Authenticated admin users can manage all templates
 drop policy if exists "Authenticated users can manage label templates" on public.warehouse_label_templates;
@@ -73,6 +81,7 @@ drop policy if exists "Anyone can insert label print logs" on public.warehouse_l
 create policy "Anyone can insert label print logs"
   on public.warehouse_label_print_logs
   for insert
+  to anon, authenticated
   with check (true);
 
 drop policy if exists "Authenticated users can read label print logs" on public.warehouse_label_print_logs;
@@ -81,3 +90,93 @@ create policy "Authenticated users can read label print logs"
   for select
   to authenticated
   using (true);
+
+-- Seed real template data: K COFFEE HỘP NGHỆ THUẬT / K COFFEE ART BOX
+insert into public.warehouse_label_templates (
+  sku_code,
+  product_name_vi,
+  product_name_en,
+  net_weight,
+  ingredients_title,
+  ingredients_items,
+  distributor_label,
+  distributor_name,
+  distributor_address,
+  manufacturer_label,
+  manufacturer_name,
+  manufacturer_address,
+  storage_note,
+  declaration_number,
+  allow_edit_declaration,
+  shelf_life_months,
+  default_mfd,
+  default_exp,
+  qr_url,
+  qr_caption,
+  ean13_code,
+  page_width_mm,
+  page_height_mm,
+  box_width_mm,
+  barcode_width_mm,
+  barcode_height_mm,
+  share_token,
+  is_active
+) values (
+  'KC-ART-BOX-624G',
+  'K COFFEE HỘP NGHỆ THUẬT',
+  'K COFFEE ART BOX',
+  'KHỐI LƯỢNG TỊNH: 624 g',
+  'Sản phẩm bên trong bao gồm',
+  '["1. Cà Phê K Rang Xay 1 227 g", "2. Cà Phê K Rang Xay 2 227 g", "3. Cà Phê Sữa Hoà Tan 3 Trong 1 Delight 17 g x 10 gói", "4. Phin Nhôm"]'::jsonb,
+  'Phân Phối Bởi',
+  'CÔNG TY CỔ PHẦN HÀNG TIÊU DÙNG PHÚC SINH',
+  'Số 61 Đường 41, P. Khánh Hội, TP. Hồ Chí Minh, Việt Nam',
+  'Sản Xuất & Đóng Gói Tại',
+  'CÔNG TY CỔ PHẦN CÀ PHÊ PHÚC SINH',
+  'Số 116 Quốc lộ 13, Khu phố Long Hưng, P. Bến Cát, TP. Hồ Chí Minh, Việt Nam',
+  E'Bảo quản nơi khô mát tránh ánh nắng\nThông tin sản phẩm chi tiết, NSX, HSD\nxem trên bao bì của mỗi sản phẩm bên trong.\nKhông dùng sản phẩm hết hạn sử dụng.',
+  '043/PS/2023',
+  true,
+  24,
+  '2026-12-10',
+  '2028-12-09',
+  'https://kcoffee.vn',
+  'KCOFFEE.VN / K COFFEE APP',
+  '8936109122218',
+  100,
+  150,
+  60,
+  60,
+  35,
+  'kc-art-box-2026',
+  true
+)
+on conflict (share_token) do update set
+  sku_code = excluded.sku_code,
+  product_name_vi = excluded.product_name_vi,
+  product_name_en = excluded.product_name_en,
+  net_weight = excluded.net_weight,
+  ingredients_title = excluded.ingredients_title,
+  ingredients_items = excluded.ingredients_items,
+  distributor_label = excluded.distributor_label,
+  distributor_name = excluded.distributor_name,
+  distributor_address = excluded.distributor_address,
+  manufacturer_label = excluded.manufacturer_label,
+  manufacturer_name = excluded.manufacturer_name,
+  manufacturer_address = excluded.manufacturer_address,
+  storage_note = excluded.storage_note,
+  declaration_number = excluded.declaration_number,
+  allow_edit_declaration = excluded.allow_edit_declaration,
+  shelf_life_months = excluded.shelf_life_months,
+  default_mfd = excluded.default_mfd,
+  default_exp = excluded.default_exp,
+  qr_url = excluded.qr_url,
+  qr_caption = excluded.qr_caption,
+  ean13_code = excluded.ean13_code,
+  page_width_mm = excluded.page_width_mm,
+  page_height_mm = excluded.page_height_mm,
+  box_width_mm = excluded.box_width_mm,
+  barcode_width_mm = excluded.barcode_width_mm,
+  barcode_height_mm = excluded.barcode_height_mm,
+  is_active = excluded.is_active,
+  updated_at = now();
