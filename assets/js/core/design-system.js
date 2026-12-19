@@ -637,9 +637,13 @@ const SystemLoader = {
       this.progressInnerEl.classList.add('k-progress-bar-active');
     }
 
-    // 2. If mutating action, activate transparent click barrier to prevent spam double-clicking
+    // 2. If mutating action, activate transparent click barrier to prevent spam double-clicking (with 5s failsafe)
     if (isMutatingAction && this.clickShieldEl) {
       this.clickShieldEl.classList.remove('hidden');
+      if (this._shieldFailsafeTimer) clearTimeout(this._shieldFailsafeTimer);
+      this._shieldFailsafeTimer = setTimeout(() => {
+        if (this.clickShieldEl) this.clickShieldEl.classList.add('hidden');
+      }, 5000);
     }
 
     // 3. If mutating action with title, show the sleek micro-HUD pill at top
@@ -667,6 +671,10 @@ const SystemLoader = {
       if (this.activeCount > 0) return;
 
       // Deactivate click shield
+      if (this._shieldFailsafeTimer) {
+        clearTimeout(this._shieldFailsafeTimer);
+        this._shieldFailsafeTimer = null;
+      }
       if (this.clickShieldEl) {
         this.clickShieldEl.classList.add('hidden');
       }

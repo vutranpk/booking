@@ -2817,6 +2817,9 @@ const BookingUI = {
     this.pagination.approval.page = curPage;
     const pagedList = pendingList.slice((curPage - 1) * pageSize, curPage * pageSize);
 
+    const canApproveQueue = BookingData.hasPermission('approve_booking');
+    const canRejectQueue = BookingData.hasPermission('reject_booking');
+
     const mobileRowsHtml = pagedList.map(b => {
       const tech = BookingData.technicians.find(t => t.tech_id === b.tech_id);
       const bStart = b.booking_date;
@@ -2829,17 +2832,33 @@ const BookingUI = {
         : `${this.formatDateDisplay(bStart).slice(0, 5)}→${this.formatDateDisplay(bEnd).slice(0, 5)}`;
 
       return `
-        <article onclick="BookingUI.openApprovalDetail('${b.booking_id}')" class="px-5 py-3.5 hover:bg-slate-50/70 active:bg-slate-100/70 transition-colors flex items-center justify-between gap-3 cursor-pointer">
-          <div class="min-w-0 flex-1 space-y-1">
-            <h4 class="text-sm font-semibold leading-snug text-slate-900 truncate">${b.title}</h4>
-            <div class="flex items-center gap-1.5 text-xs text-slate-500 min-w-0">
-              ${tech && tech.avatar ? `<img src="${tech.avatar}" alt="" class="w-4 h-4 shrink-0 rounded-full object-cover">` : ''}
-              <span class="truncate font-medium text-slate-700">${tech ? tech.name : b.tech_id}</span>
-              <span class="text-slate-300 shrink-0">•</span>
-              <span class="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">${shortDate} ${timeStr}</span>
+        <article onclick="BookingUI.openApprovalDetail('${b.booking_id}')" class="px-5 py-3.5 hover:bg-slate-50/70 active:bg-slate-100/70 transition-colors space-y-2.5 cursor-pointer">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1 space-y-1">
+              <h4 class="text-sm font-semibold leading-snug text-slate-900 truncate">${b.title}</h4>
+              <div class="flex items-center gap-1.5 text-xs text-slate-500 min-w-0">
+                ${tech && tech.avatar ? `<img src="${tech.avatar}" alt="" class="w-4 h-4 shrink-0 rounded-full object-cover">` : ''}
+                <span class="truncate font-medium text-slate-700">${tech ? tech.name : b.tech_id}</span>
+                <span class="text-slate-300 shrink-0">•</span>
+                <span class="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">${shortDate} ${timeStr}</span>
+              </div>
             </div>
+            ${Lucide.chevronRight}
           </div>
-          ${Lucide.chevronRight}
+          ${(canRejectQueue || canApproveQueue) ? `
+            <div class="flex items-center justify-end gap-2 pt-0.5">
+              ${canRejectQueue ? `
+                <button type="button" onclick="event.stopPropagation(); BookingUI.openRejectModal('${b.booking_id}', 'list')" class="h-9 px-3 rounded-xl bg-rose-50/90 hover:bg-rose-100 active:bg-rose-200/70 text-rose-600 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                  ${Lucide.x} <span>Từ chối</span>
+                </button>
+              ` : ''}
+              ${canApproveQueue ? `
+                <button type="button" onclick="event.stopPropagation(); BookingUI.handleApprove('${b.booking_id}')" class="h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer">
+                  ${Lucide.check} <span>Duyệt</span>
+                </button>
+              ` : ''}
+            </div>
+          ` : ''}
         </article>
       `;
     }).join('');
@@ -3050,21 +3069,37 @@ const BookingUI = {
         ? this.formatDateDisplay(bStart).slice(0, 5)
         : `${this.formatDateDisplay(bStart).slice(0, 5)}→${this.formatDateDisplay(bEnd).slice(0, 5)}`;
 
+      const mobBtns = [];
+      if (canEditThis) {
+        mobBtns.push(`<button type="button" onclick="event.stopPropagation(); BookingUI.openEditBookingModal('${b.booking_id}')" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">${Lucide.pencil} <span>Sửa</span></button>`);
+      }
+      if (b.status === 'APPROVED' && !isOverdue && (isAssignedTech || isSuper || isApprover || BookingData.hasPermission('self_checkin'))) {
+        mobBtns.push(`<button type="button" onclick="event.stopPropagation(); BookingUI.handleStartShift('${b.booking_id}')" class="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"><span>Bắt đầu</span></button>`);
+      } else if (canCompleteThis) {
+        mobBtns.push(`<button type="button" onclick="event.stopPropagation(); BookingUI.handleCompleteBooking('${b.booking_id}')" class="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">${Lucide.check} <span>Hoàn thành</span></button>`);
+      }
+      if (canCancelBooking && (b.status === 'PENDING' || b.status === 'APPROVED')) {
+        mobBtns.push(`<button type="button" onclick="event.stopPropagation(); BookingUI.handleCancel('${b.booking_id}')" class="h-9 px-3 rounded-xl bg-rose-50/90 hover:bg-rose-100 text-rose-600 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">${Lucide.x} <span>Hủy</span></button>`);
+      }
+
       return `
-        <div onclick="BookingUI.openDetailModal('${b.booking_id}')" class="px-5 py-3.5 hover:bg-slate-50/70 active:bg-slate-100/70 transition-colors flex items-center justify-between gap-3 cursor-pointer ${isOverdue ? 'bg-rose-50/25' : ''}">
-          <div class="min-w-0 flex-1 space-y-1">
-            <div class="flex items-center justify-between gap-2">
-              <h4 class="font-semibold text-slate-900 text-sm leading-snug truncate">${b.title}</h4>
-              ${badge}
+        <div onclick="BookingUI.openDetailModal('${b.booking_id}')" class="px-5 py-3.5 hover:bg-slate-50/70 active:bg-slate-100/70 transition-colors space-y-2.5 cursor-pointer ${isOverdue ? 'bg-rose-50/25' : ''}">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="font-semibold text-slate-900 text-sm leading-snug truncate">${b.title}</h4>
+                ${badge}
+              </div>
+              <div class="flex items-center gap-1.5 text-xs text-slate-500 min-w-0">
+                ${tech && tech.avatar ? `<img src="${tech.avatar}" alt="" class="w-4 h-4 shrink-0 rounded-full object-cover">` : ''}
+                <span class="truncate font-medium text-slate-700">${tech ? tech.name : b.tech_id}</span>
+                <span class="text-slate-300 shrink-0">•</span>
+                <span class="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">${shortDate} ${isOff ? 'OFF' : timeStr}</span>
+              </div>
             </div>
-            <div class="flex items-center gap-1.5 text-xs text-slate-500 min-w-0">
-              ${tech && tech.avatar ? `<img src="${tech.avatar}" alt="" class="w-4 h-4 shrink-0 rounded-full object-cover">` : ''}
-              <span class="truncate font-medium text-slate-700">${tech ? tech.name : b.tech_id}</span>
-              <span class="text-slate-300 shrink-0">•</span>
-              <span class="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">${shortDate} ${isOff ? 'OFF' : timeStr}</span>
-            </div>
+            ${Lucide.chevronRight}
           </div>
-          ${Lucide.chevronRight}
+          ${mobBtns.length ? `<div class="flex flex-wrap items-center justify-end gap-2 pt-0.5">${mobBtns.join('')}</div>` : ''}
         </div>
       `;
     }).join('');
@@ -3287,7 +3322,7 @@ const BookingUI = {
       Toast.show('Task đã hoàn thành hoặc đã đóng, không thể chỉnh sửa.', 'warning');
       return;
     }
-    this.closeDetailModal();
+    this.closeDetailModal(true);
     this.openBookingModal('', '', '', booking_id);
   },
 
@@ -3860,6 +3895,14 @@ const BookingUI = {
     const isOwner = ((b.requester_email || '').toLowerCase().trim() === curEmailLower) ||
                     ((b.created_by || '').toLowerCase().trim() === curEmailLower);
 
+    const headerTitleEl = document.getElementById('detail-modal-header-title');
+    const headerIdEl = document.getElementById('detail-modal-header-id');
+    if (headerTitleEl) headerTitleEl.textContent = 'Chi tiết task';
+    if (headerIdEl) {
+      headerIdEl.textContent = b.booking_id || '';
+      headerIdEl.classList.toggle('hidden', !b.booking_id);
+    }
+
     content.innerHTML = `
       <div>
         ${isOverdue ? `
@@ -3873,9 +3916,8 @@ const BookingUI = {
 
         <!-- Header: Title First, Metadata Badges Below -->
         <div class="pb-3.5 border-b border-slate-100 space-y-2">
-          <h3 class="text-base sm:text-lg font-semibold font-display text-slate-900 leading-snug tracking-tight break-words pr-10">${b.title}</h3>
+          <h3 class="text-base sm:text-lg font-semibold font-display text-slate-900 leading-snug tracking-tight break-words">${b.title}</h3>
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-[11px] font-semibold font-mono text-slate-500 bg-slate-100/80 px-2 py-0.5 rounded-md">${b.booking_id}</span>
             ${statusText}
             ${isOff ? `<span class="inline-flex items-center text-[11px] font-medium text-slate-600 bg-slate-100/80 px-2 py-0.5 rounded-md">Nghỉ phép (OFF)</span>` : ''}
             ${!isOff && initIsOt ? `<span class="inline-flex items-center text-[11px] font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md">OT +${initOtHours}h</span>` : ''}
@@ -4640,6 +4682,14 @@ const BookingUI = {
       ? `BookingUI.openDetailModal('${bookingId}')`
       : `BookingUI.closeDetailModal()`;
 
+    const headerTitleEl = document.getElementById('detail-modal-header-title');
+    const headerIdEl = document.getElementById('detail-modal-header-id');
+    if (headerTitleEl) headerTitleEl.textContent = 'Từ chối yêu cầu';
+    if (headerIdEl) {
+      headerIdEl.textContent = b.booking_id || '';
+      headerIdEl.classList.toggle('hidden', !b.booking_id);
+    }
+
     content.innerHTML = `
       <div class="space-y-4">
         <!-- Rejection Header with Alert Icon -->
@@ -4775,12 +4825,21 @@ const BookingUI = {
     this.handleCancel(bookingId);
   },
 
-  closeDetailModal() {
+  closeDetailModal(immediate = false) {
     this._currentDetailBookingId = null;
     const modal = document.getElementById('detail-modal');
     if (modal) {
-      if (window.App && App.closeModalEl) App.closeModalEl(modal);
-      else {
+      if (immediate) {
+        if (modal._closeTimer) {
+          clearTimeout(modal._closeTimer);
+          modal._closeTimer = null;
+        }
+        modal.classList.remove('is-modal-open', 'flex');
+        modal.classList.add('hidden');
+        if (window.App && App.syncBodyScrollLock) App.syncBodyScrollLock();
+      } else if (window.App && App.closeModalEl) {
+        App.closeModalEl(modal);
+      } else {
         modal.classList.add('hidden');
         modal.classList.remove('flex');
       }

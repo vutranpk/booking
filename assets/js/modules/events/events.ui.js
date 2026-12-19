@@ -676,6 +676,19 @@ const EventsUI = {
             <svg class="w-4 h-4 text-slate-300 shrink-0 lg:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
           </div>
 
+          <div class="flex lg:hidden items-center justify-end gap-2 pt-1">
+            ${isAdmin ? `
+              <button type="button" onclick="event.stopPropagation(); EventsUI.openEventFormModal('${this._esc(ev.event_id)}')"
+                class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                <span>Sửa</span>
+              </button>` : ''}
+            <button type="button" onclick="event.stopPropagation(); EventsUI.openEventInTab('${this._esc(ev.event_id)}', 'event-calls')"
+              class="h-9 px-3.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-2xs transition-colors cursor-pointer whitespace-nowrap">
+              Gọi mời${queue.length ? ` (${queue.length})` : ''} →
+            </button>
+          </div>
+
           <div class="hidden lg:flex items-center justify-end gap-6 shrink-0">
             <div class="flex items-center gap-5 text-xs">
               <div>

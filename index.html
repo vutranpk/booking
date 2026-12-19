@@ -394,7 +394,14 @@
         padding: 0;
       }
       #booking-modal > div:first-child,
-      #detail-modal > div:first-child,
+      #detail-modal > div:first-child {
+        width: 100%;
+        max-width: 100%;
+        max-height: 92dvh;
+        overscroll-behavior: contain;
+        margin-block: 0;
+        transform: translateY(32px) scale(1);
+      }
       #tech-modal > div:first-child,
       #signature-picker-modal > div:first-child,
       #tool-preview-modal > div:first-child {
@@ -1943,14 +1950,19 @@
   <!-- B. DETAIL MODAL (Responsive Bottom Sheet on Mobile < 640px, Centered Dialog on Desktop) -->
   <div id="detail-modal" onclick="if (event.target === this) BookingUI.closeDetailModal();" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
     <div class="relative bg-white rounded-t-3xl sm:rounded-2xl border-t sm:border border-slate-200/80 shadow-xl max-w-xl sm:max-w-[620px] w-full my-0 sm:my-auto max-h-[92dvh] flex flex-col overflow-hidden">
-      <div class="px-4 pt-2.5 pb-1 sm:px-6 sm:pt-4 flex items-center justify-between shrink-0">
-        <span class="w-6 sm:hidden"></span>
-        <div class="w-10 h-1 bg-slate-300/80 rounded-full sm:hidden"></div>
-        <button onclick="BookingUI.closeDetailModal()" type="button" class="w-8 h-8 rounded-full bg-slate-100/80 hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer sm:ml-auto" title="Đóng" aria-label="Đóng">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
+      <div class="px-4 pt-2.5 pb-3 sm:px-6 sm:py-4 border-b border-slate-100 shrink-0">
+        <div class="w-10 h-1 bg-slate-300/80 rounded-full mx-auto mb-2.5 sm:hidden"></div>
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2 min-w-0">
+            <h3 id="detail-modal-header-title" class="text-base font-semibold font-display text-slate-900 tracking-tight truncate">Chi tiết task</h3>
+            <span id="detail-modal-header-id" class="text-[11px] font-semibold font-mono text-slate-500 bg-slate-100/80 px-2 py-0.5 rounded-md shrink-0 hidden"></span>
+          </div>
+          <button onclick="BookingUI.closeDetailModal()" type="button" class="w-8 h-8 rounded-full bg-slate-100/80 hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Đóng" aria-label="Đóng">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
       </div>
-      <div id="detail-modal-content" class="overflow-y-auto flex-1 px-4 sm:px-6 pb-4"></div>
+      <div id="detail-modal-content" class="overflow-y-auto flex-1 px-4 sm:px-6 py-4"></div>
       <div id="detail-modal-footer" class="px-4 sm:px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-slate-100 shrink-0 bg-white">
         <!-- Rendered dynamically via JS based on status and role -->
       </div>
