@@ -126,13 +126,6 @@ const LabelsUI = {
 
     panel.innerHTML = `
       <div class="-mx-4 sm:-mx-6 border-t border-slate-100 overflow-hidden">
-        <div class="px-5 sm:px-6 py-2.5 bg-amber-50/70 border-b border-amber-100 flex items-center justify-between gap-2 text-xs text-amber-900">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
-            <span class="truncate"><strong>Đang phát triển:</strong> Chức năng In tem kho đang thử nghiệm và lưu cấu hình mẫu cục bộ trên trình duyệt.</span>
-          </div>
-          <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10.5px] font-semibold shrink-0">Đang phát triển</span>
-        </div>
         <div class="hidden lg:block overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>

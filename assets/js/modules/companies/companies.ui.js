@@ -124,7 +124,7 @@ const CompaniesUI = {
 
     const desktopRows = list.map(c => {
       const qr = c.qr_config || {};
-      const logoThumb = window.QrStudioUI ? QrStudioUI._getCompanyLogoThumb({ ...qr, brand_logo: c.brand_logo }) : (c.brand_logo || '');
+      const logoThumb = c.brand_logo || (window.QrStudioUI ? QrStudioUI._getCompanyLogoThumb(qr) : '');
       return `
         <tr onclick="CompaniesUI.openDetail('${this._esc(c.id)}')" class="hover:bg-slate-50/70 transition-colors cursor-pointer group">
           <td class="py-3.5 pl-6 pr-3">
@@ -166,7 +166,7 @@ const CompaniesUI = {
 
     const mobileRows = list.map(c => {
       const qr = c.qr_config || {};
-      const logoThumb = window.QrStudioUI ? QrStudioUI._getCompanyLogoThumb({ ...qr, brand_logo: c.brand_logo }) : (c.brand_logo || '');
+      const logoThumb = c.brand_logo || (window.QrStudioUI ? QrStudioUI._getCompanyLogoThumb(qr) : '');
       return `
         <div onclick="CompaniesUI.openDetail('${this._esc(c.id)}')" class="px-5 py-4 hover:bg-slate-50/70 active:bg-slate-100/70 transition-colors space-y-2.5 cursor-pointer">
           <div class="flex items-center justify-between gap-3">
