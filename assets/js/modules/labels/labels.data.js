@@ -62,6 +62,17 @@ const LabelsData = {
       localStorage.setItem(this.DEFAULTS_KEY, JSON.stringify(clean));
     } catch (_) {}
 
+    const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
+    if (client) {
+      try {
+        await client.from('app_settings').upsert({
+          key: 'warehouse_label_defaults',
+          value: clean,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'key' });
+      } catch (_) {}
+    }
+
     if (applyToExisting && Array.isArray(this.templates) && this.templates.length > 0) {
       const nowIso = new Date().toISOString();
       this.templates = this.templates.map(t => ({
@@ -84,7 +95,6 @@ const LabelsData = {
       }));
       this._writeLocalTemplates(this.templates);
 
-      const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
       if (client) {
         try {
           const uuids = this.templates.map(t => t.id).filter(id => this._isUuid(id));
@@ -215,6 +225,25 @@ const LabelsData = {
         if (!error && Array.isArray(data) && data.length > 0) {
           this.templates = data;
           this._writeLocalTemplates(data);
+        }
+
+        // Sync global label defaults from app_settings
+        const { data: cfgRow, error: cfgErr } = await client
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'warehouse_label_defaults')
+          .maybeSingle();
+        if (!cfgErr && cfgRow?.value && typeof cfgRow.value === 'object') {
+          try {
+            localStorage.setItem(this.DEFAULTS_KEY, JSON.stringify({ ...this.DEFAULT_COMMON_CONFIG, ...cfgRow.value }));
+          } catch (_) {}
+        } else if (!cfgErr && !cfgRow) {
+          const localCfg = this.getDefaults();
+          await client.from('app_settings').upsert({
+            key: 'warehouse_label_defaults',
+            value: localCfg,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'key' });
         }
       } catch (_) {}
     }
