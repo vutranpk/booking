@@ -109,7 +109,7 @@ const QrStudioUI = {
   ],
 
   CORNER_STYLES: [
-    { id: 'squircle-square', label: 'Chuẩn Cty (Bo + Vuông bo)', sq: 'extra-rounded', dot: 'square' },
+    { id: 'squircle-square', label: 'Chuẩn Cty', sq: 'extra-rounded', dot: 'square' },
     { id: 'dot', label: 'Mắt tròn', sq: 'dot', dot: 'dot' },
     { id: 'rounded', label: 'Bo + Tròn', sq: 'extra-rounded', dot: 'dot' },
     { id: 'square', label: 'Vuông sắc', sq: 'square', dot: 'square' }

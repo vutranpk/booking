@@ -235,7 +235,7 @@ const CompaniesUI = {
     }
 
     const dotTypes = window.QrStudioUI ? QrStudioUI.DOT_TYPES : [{ id: 'dots', label: 'Chấm tròn' }];
-    const cornerStyles = window.QrStudioUI ? QrStudioUI.CORNER_STYLES : [{ id: 'squircle-square', label: 'Chuẩn Cty (Bo + Vuông bo)' }];
+    const cornerStyles = window.QrStudioUI ? QrStudioUI.CORNER_STYLES : [{ id: 'squircle-square', label: 'Chuẩn Cty' }];
     const logoPresets = window.QrStudioUI ? QrStudioUI.LOGO_PRESETS : [];
     const displayTitle = d.isNew ? 'Thêm công ty mới' : (d.short_name || d.name);
 
