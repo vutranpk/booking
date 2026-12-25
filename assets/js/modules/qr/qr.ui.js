@@ -276,6 +276,9 @@ const QrStudioUI = {
   async render() {
     const panel = document.getElementById('panel-qr-studio');
     if (!panel) return;
+    if (window.CompaniesData && !CompaniesData.cloudSynced) {
+      CompaniesData.syncWithSupabase();
+    }
 
     const headerActions = document.getElementById('page-header-actions');
     if (headerActions && window.BookingUI && BookingUI.activeTab === 'qr-studio') {

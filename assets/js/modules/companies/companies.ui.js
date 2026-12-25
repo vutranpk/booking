@@ -71,6 +71,9 @@ const CompaniesUI = {
   async render() {
     const panel = document.getElementById('panel-companies');
     if (!panel) return;
+    if (window.CompaniesData && !CompaniesData.cloudSynced) {
+      CompaniesData.syncWithSupabase();
+    }
 
     if (this.viewMode === 'detail' && this.draft) {
       await this._renderDetailView(panel);

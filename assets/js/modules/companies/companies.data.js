@@ -1,10 +1,12 @@
 /**
- * Companies Master Data Layer (Local-first)
+ * Companies Master Data Layer (Supabase Cloud + localStorage cache)
  * Stores enterprise profiles (tax code, address, contact, brand logo) and per-company QR code setup.
  */
 const CompaniesData = {
   STORAGE_KEY: 'k_workspace_companies_v1',
   LEGACY_QR_KEY: 'k_workspace_qr_company_profiles_v1',
+  cloudSynced: false,
+  _syncPromise: null,
 
   DEFAULT_COMPANIES: [
     {
@@ -184,6 +186,7 @@ const CompaniesData = {
     if (idx >= 0) list[idx] = record;
     else list.push(record);
     this.saveAll(list);
+    this._upsertCloud(record);
     return record;
   },
 
@@ -192,8 +195,113 @@ const CompaniesData = {
     if (list.length <= 1) return list;
     const next = list.filter(c => String(c.id) !== String(id));
     this.saveAll(next);
+    this._deleteCloud(String(id));
     return next;
+  },
+
+  _toDbRow(item) {
+    const n = this._normalize(item);
+    return {
+      id: n.id,
+      name: n.name,
+      short_name: n.short_name,
+      code: n.code,
+      tax_code: n.tax_code,
+      phone: n.phone,
+      email: n.email,
+      website: n.website,
+      address: n.address,
+      brand_logo: n.brand_logo,
+      qr_config: n.qr_config,
+      updated_at: new Date().toISOString()
+    };
+  },
+
+  async _upsertCloud(record) {
+    const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
+    if (!client) return;
+    try {
+      const { error } = await client.from('companies').upsert(this._toDbRow(record), { onConflict: 'id' });
+      if (error) {
+        console.warn('CompaniesData._upsertCloud error:', error);
+        if (window.Toast) Toast.show('Lưu cục bộ thành công, chưa đồng bộ được lên Cloud.', 'warning');
+      }
+    } catch (err) {
+      console.warn('CompaniesData._upsertCloud exception:', err);
+    }
+  },
+
+  async _deleteCloud(id) {
+    const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
+    if (!client || !id) return;
+    try {
+      const { error } = await client.from('companies').delete().eq('id', id);
+      if (error) console.warn('CompaniesData._deleteCloud error:', error);
+    } catch (err) {
+      console.warn('CompaniesData._deleteCloud exception:', err);
+    }
+  },
+
+  async syncWithSupabase(force = false) {
+    if (this._syncPromise && !force) return this._syncPromise;
+    const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
+    if (!client) return this.getAll();
+
+    this._syncPromise = (async () => {
+      try {
+        const { data, error } = await client
+          .from('companies')
+          .select('*')
+          .order('created_at', { ascending: true });
+
+        if (error) {
+          console.warn('CompaniesData.syncWithSupabase error:', error);
+          return this.getAll();
+        }
+
+        if (Array.isArray(data) && data.length > 0) {
+          const normalized = data.map(row => this._normalize(row));
+          this.saveAll(normalized);
+          this.cloudSynced = true;
+          this._notifyUiRefresh();
+          return normalized;
+        }
+
+        // First-time migration: push existing local companies (including uploaded logos) to Supabase
+        const localList = this.getAll();
+        if (localList.length > 0) {
+          const { error: seedErr } = await client
+            .from('companies')
+            .upsert(localList.map(c => this._toDbRow(c)), { onConflict: 'id' });
+          if (!seedErr) this.cloudSynced = true;
+        }
+        return localList;
+      } catch (err) {
+        console.warn('CompaniesData.syncWithSupabase exception:', err);
+        return this.getAll();
+      } finally {
+        this._syncPromise = null;
+      }
+    })();
+
+    return this._syncPromise;
+  },
+
+  _notifyUiRefresh() {
+    if (window.BookingUI) {
+      if (BookingUI.activeTab === 'companies' && window.CompaniesUI && CompaniesUI.viewMode === 'list') {
+        CompaniesUI.render();
+      } else if (BookingUI.activeTab === 'qr-studio' && window.QrStudioUI && QrStudioUI.viewMode === 'create') {
+        QrStudioUI.render();
+      }
+    }
   }
 };
+
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    if (window.CompaniesData) CompaniesData.syncWithSupabase();
+  }, 600);
+});
 
 window.CompaniesData = CompaniesData;
