@@ -67,13 +67,11 @@ const PWANotificationManager = {
     });
   },
 
-  // 3. Xử lý sự kiện Cài đặt PWA (Add to Home Screen)
+  // 3. Xử lý sự kiện Cài đặt PWA (Add to Home Screen) - Ẩn banner nhắc cài đặt tự động
   initPwaInstallPrompt() {
     window.addEventListener('beforeinstallprompt', (e) => {
-      // Ngăn chặn prompt mặc định của Chrome để hiển thị nút tùy biến đẹp hơn
       e.preventDefault();
       this.deferredInstallPrompt = e;
-      this.renderInstallBanner();
     });
 
     window.addEventListener('appinstalled', () => {
@@ -87,34 +85,8 @@ const PWANotificationManager = {
   },
 
   renderInstallBanner() {
-    if (this.isStandalone()) return;
-    // Chỉ hiển thị banner nếu chưa từng bấm "Để sau" trong phiên này
-    if (sessionStorage.getItem('k_workspace_dismiss_install') === 'true') return;
-
-    let banner = document.getElementById('pwa-install-banner');
-    if (!banner) {
-      banner = document.createElement('div');
-      banner.id = 'pwa-install-banner';
-      banner.className = 'fixed bottom-[5.25rem] left-3 right-3 sm:left-auto sm:right-6 lg:bottom-6 sm:w-96 z-[9990] bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xl flex items-center gap-3 transition-all';
-      banner.innerHTML = `
-        <div class="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-center shrink-0">
-          <img src="images/symbol.png" alt="Logo" class="w-7 h-7 object-contain">
-        </div>
-        <div class="flex-1 min-w-0">
-          <h4 class="text-xs font-semibold text-slate-900">Cài ứng dụng K-Workspace</h4>
-          <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">Mở nhanh từ màn hình chính &amp; nhận thông báo task tức thì.</p>
-          <div class="flex items-center gap-2 mt-2">
-            <button type="button" onclick="PWANotificationManager.triggerInstall()" class="h-8 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer shadow-xs transition-colors">
-              Cài đặt ngay
-            </button>
-            <button type="button" onclick="PWANotificationManager.dismissInstallBanner()" class="h-8 px-2.5 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 text-xs font-medium cursor-pointer transition-colors">
-              Để sau
-            </button>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(banner);
-    }
+    // Đã tắt banner nhắc cài đặt ứng dụng tự động theo yêu cầu
+    this.hideInstallBanner();
   },
 
   hideInstallBanner() {
