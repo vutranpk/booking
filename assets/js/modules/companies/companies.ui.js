@@ -431,10 +431,6 @@ const CompaniesUI = {
                 <span class="text-xs text-slate-400">Đang khởi tạo demo…</span>
               </div>
             </div>
-
-            <p class="text-[11px] text-slate-500 text-center max-w-[280px] leading-relaxed">
-              Demo hiển thị theo đúng website <span class="font-mono text-slate-700">${this._esc(d.website || 'https://kcoffee.vn')}</span> và cấu hình QR bên trái.
-            </p>
           </div>
         </form>
       </div>
