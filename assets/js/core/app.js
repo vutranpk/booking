@@ -197,7 +197,7 @@ const App = {
       }
       if (window.BookingUI && typeof BookingUI.switchTab === 'function') {
         const hashTab = (window.location.hash || '').replace(/^#/, '');
-        const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'warehouse-labels', 'event-list', 'event-calls', 'event-invite', 'event-guests'];
+        const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'companies', 'warehouse-labels', 'qr-studio', 'event-list', 'event-calls', 'event-invite', 'event-guests'];
         const targetTab = validTabs.includes(hashTab) ? hashTab : 'overview';
         if (BookingUI.activeTab !== targetTab) {
           BookingUI.switchTab(targetTab, { isBack: true, skipHistory: true });

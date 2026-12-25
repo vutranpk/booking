@@ -1,7 +1,7 @@
 {
-  "name": "K-Workspace - Vận Hành & Điều Phối Kỹ Thuật",
+  "name": "K-Workspace — Nền tảng Vận hành Doanh nghiệp",
   "short_name": "K-Workspace",
-  "description": "Hệ thống quản lý lịch trực, điều phối kỹ sư và báo cáo vận hành Phúc Sinh Group",
+  "description": "Hệ thống vận hành doanh nghiệp tập trung: điều phối công việc, sự kiện & khách mời, in tem kho và tiện ích nội bộ Phúc Sinh Group",
   "start_url": "index.html",
   "scope": "./",
   "display": "standalone",

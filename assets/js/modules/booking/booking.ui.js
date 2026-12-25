@@ -250,7 +250,7 @@ const BookingUI = {
   consumeUrlIntent() {
     try {
       const url = new URL(window.location.href);
-      const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'warehouse-labels', 'events', 'event-overview', 'event-calls', 'event-invite', 'event-list', 'event-guests'];
+      const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'companies', 'warehouse-labels', 'qr-studio', 'events', 'event-overview', 'event-calls', 'event-invite', 'event-list', 'event-guests'];
       const tabParam = url.searchParams.get('tab');
       const hashTab = (url.hash || '').replace(/^#/, '');
       if (tabParam && validTabs.includes(tabParam)) {
@@ -581,6 +581,10 @@ const BookingUI = {
 
     setElemVisible(tabUsers, canViewUsers && isAdmin);
     setElemVisible(mobileUsers, canViewUsers && isAdmin);
+    const tabCompanies = document.getElementById('sidebar-tab-companies');
+    const mobileCompanies = document.getElementById('mobile-tab-companies');
+    setElemVisible(tabCompanies, isAdmin);
+    setElemVisible(mobileCompanies, isAdmin);
 
     const canAccessEvents = BookingData.isSuperAdmin() || BookingData.hasPermission('access_events');
     const canAccessLabels = BookingData.isSuperAdmin() || BookingData.hasPermission('access_warehouse_labels');
@@ -591,6 +595,10 @@ const BookingUI = {
     const mobileWarehouseLabels = document.getElementById('mobile-tab-warehouse-labels');
     setElemVisible(tabWarehouseLabels, canAccessLabels);
     setElemVisible(mobileWarehouseLabels, canAccessLabels);
+    const tabQrStudio = document.getElementById('sidebar-tab-qr-studio');
+    const mobileQrStudio = document.getElementById('mobile-tab-qr-studio');
+    setElemVisible(tabQrStudio, canUseExtensions);
+    setElemVisible(mobileQrStudio, canUseExtensions);
     const tabEventGuests = document.getElementById('sidebar-tab-event-guests');
     const mobileEventGuests = document.getElementById('mobile-tab-event-guests');
     setElemVisible(tabEventGuests, isEventAdmin);
@@ -641,6 +649,7 @@ const BookingUI = {
     if (targetTab === 'approval' && !canViewApproval) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if (targetTab === 'technicians' && !canViewTechs) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if (targetTab === 'users' && (!canViewUsers || !isAdmin)) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
+    if (targetTab === 'companies' && !isAdmin) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if (targetTab === 'warehouse-labels' && !canAccessLabels) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if ((targetTab === 'event-list' || targetTab === 'event-calls' || targetTab === 'event-overview') && !canAccessEvents) {
       targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
@@ -1667,12 +1676,12 @@ const BookingUI = {
       this._navGroupsOpen.events = true;
       this._navGroupsOpen.tools = false;
       this._navGroupsOpen.settings = false;
-    } else if (['warehouse-labels'].includes(tabName)) {
+    } else if (['warehouse-labels', 'qr-studio'].includes(tabName)) {
       this._navGroupsOpen.booking = false;
       this._navGroupsOpen.events = false;
       this._navGroupsOpen.tools = true;
       this._navGroupsOpen.settings = false;
-    } else if (tabName === 'users') {
+    } else if (['users', 'companies'].includes(tabName)) {
       this._navGroupsOpen.booking = false;
       this._navGroupsOpen.events = false;
       this._navGroupsOpen.tools = false;
@@ -1724,8 +1733,8 @@ const BookingUI = {
       overviewIconBox.classList.toggle('border-slate-200/80', !isOverviewActive);
     }
     const isEventTabActive = String(this.activeTab || '').startsWith('event-');
-    const isToolsTabActive = ['warehouse-labels'].includes(this.activeTab);
-    const isSettingsTabActive = this.activeTab === 'users';
+    const isToolsTabActive = ['warehouse-labels', 'qr-studio'].includes(this.activeTab);
+    const isSettingsTabActive = ['users', 'companies'].includes(this.activeTab);
     const isBookingTabActive = ['timeline', 'approval', 'my-bookings', 'technicians'].includes(this.activeTab);
 
     ['booking', 'events', 'tools', 'settings'].forEach((key) => {
@@ -1791,6 +1800,7 @@ const BookingUI = {
     if (tabName === 'approval' && !canViewApproval) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
     if (tabName === 'technicians' && !canViewTechs) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
     if (tabName === 'users' && (!canViewUsers || BookingData.currentUser?.role !== 'admin')) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
+    if (tabName === 'companies' && BookingData.currentUser?.role !== 'admin') tabName = canViewSchedule ? 'timeline' : 'my-bookings';
     if (tabName === 'warehouse-labels' && !(BookingData.isSuperAdmin() || BookingData.hasPermission('access_warehouse_labels'))) tabName = 'my-bookings';
     if (tabName.startsWith('event-') && (BookingData.currentUser?.role === 'technician' || Boolean(BookingData.currentUser?.is_technician))) tabName = 'my-bookings';
 
@@ -1852,7 +1862,9 @@ const BookingUI = {
       ],
       technicians: ['Đội ngũ kỹ sư', 'Đội ngũ kỹ sư', 'Hồ sơ năng lực, khối lượng task và trạng thái sẵn sàng.'],
       users: ['Người dùng & quyền', 'Cài đặt / Người dùng & quyền', 'Phân quyền vai trò và tài khoản truy cập hệ thống.'],
+      companies: ['Danh sách công ty', 'Cài đặt / Công ty', 'Quản lý thông tin pháp nhân, liên hệ, website và cấu hình QR Code chuẩn cho từng công ty.'],
       'warehouse-labels': ['In tem kho (100×150mm)', 'Tiện ích / In tem kho', 'Quản trị mẫu tem sản phẩm chuẩn vector EAN-13 và cấp link in riêng cho Kho.'],
+      'qr-studio': ['Tạo QR Code thương hiệu', 'Tiện ích / Tạo QR Code', 'Tạo mã QR chấm tròn, màu nhấn, logo công ty, lồng ghép hình ảnh và xuất file SVG vector.'],
       'event-list': ['Danh sách sự kiện', 'Sự kiện / Danh sách', 'Tạo mới, theo dõi tiến độ và bấm vào từng sự kiện để gọi mời & xem thống kê.'],
       'event-calls': ['Chi tiết sự kiện', 'Sự kiện / Chi tiết', 'Gọi mời khách, cập nhật trạng thái sự kiện, xem thống kê và xuất báo cáo.'],
       'event-invite': ['Thiết kế thiệp mời', 'Sự kiện / Thiệp mời', 'Tải nền A4, kéo thả vị trí tên & chức vụ (font Barlow), lưu mẫu và xuất PDF hàng loạt.'],
@@ -1865,8 +1877,8 @@ const BookingUI = {
     const mobileModuleEl = document.getElementById('mobile-page-module');
     if (mobileModuleEl) {
       if (String(tabName || '').startsWith('event-')) mobileModuleEl.textContent = 'Sự kiện & Khách mời';
-      else if (tabName === 'users') mobileModuleEl.textContent = 'Cài đặt';
-      else if (tabName === 'warehouse-labels') mobileModuleEl.textContent = 'Tiện ích';
+      else if (tabName === 'users' || tabName === 'companies') mobileModuleEl.textContent = 'Cài đặt';
+      else if (tabName === 'warehouse-labels' || tabName === 'qr-studio') mobileModuleEl.textContent = 'Tiện ích';
       else if (tabName === 'overview') mobileModuleEl.textContent = 'K-Workspace';
       else mobileModuleEl.textContent = 'Điều phối kỹ thuật';
     }
@@ -1911,6 +1923,8 @@ const BookingUI = {
     const techniciansPanel = document.getElementById('panel-technicians');
     const usersPanel = document.getElementById('panel-users');
     const warehouseLabelsPanel = document.getElementById('panel-warehouse-labels');
+    const qrStudioPanel = document.getElementById('panel-qr-studio');
+    const companiesPanel = document.getElementById('panel-companies');
     const eventsPanel = document.getElementById('panel-events');
 
     const panelMap = {
@@ -1920,7 +1934,9 @@ const BookingUI = {
       'my-bookings': myBookingsPanel,
       technicians: techniciansPanel,
       users: usersPanel,
+      companies: companiesPanel,
       'warehouse-labels': warehouseLabelsPanel,
+      'qr-studio': qrStudioPanel,
       'event-overview': eventsPanel,
       'event-calls': eventsPanel,
       'event-invite': eventsPanel,
@@ -2098,8 +2114,12 @@ const BookingUI = {
       this.renderTechnicians();
     } else if (this.activeTab === 'users') {
       this.renderUsers();
+    } else if (this.activeTab === 'companies' && window.CompaniesUI) {
+      CompaniesUI.render();
     } else if (this.activeTab === 'warehouse-labels' && window.LabelsUI) {
       LabelsUI.render();
+    } else if (this.activeTab === 'qr-studio' && window.QrStudioUI) {
+      QrStudioUI.render();
     } else if (String(this.activeTab || '').startsWith('event-') && window.EventsUI) {
       EventsUI.render(this.activeTab);
     }
