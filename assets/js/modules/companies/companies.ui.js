@@ -362,7 +362,7 @@ const CompaniesUI = {
                 ${this._renderColorFieldHtml('dotColor', 'Màu chấm', qr.dotColor)}
                 ${this._renderColorFieldHtml('cornerSquareColor', 'Viền 3 góc', qr.cornerSquareColor)}
                 ${this._renderColorFieldHtml('cornerDotColor', 'Tâm 3 góc', qr.cornerDotColor)}
-                ${this._renderColorFieldHtml('badgeBgColor', 'Nền icon chuẩn', qr.badgeBgColor || qr.cornerSquareColor || '#43b02a', qr.logoPreset === 'company-logo' || qr.logoPreset === 'custom')}
+                ${this._renderColorFieldHtml('badgeBgColor', 'Nền icon', qr.badgeBgColor || qr.cornerSquareColor || '#43b02a', qr.logoPreset === 'company-logo' || qr.logoPreset === 'custom')}
               </div>
 
               <div class="space-y-2">
@@ -376,7 +376,7 @@ const CompaniesUI = {
                       <button type="button" onclick="CompaniesUI.selectQrLogo('globe-green')"
                         class="h-9 px-3 rounded-lg text-xs inline-flex items-center gap-2 transition-colors cursor-pointer ${isStd ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'}">
                         ${stdThumb ? `<img src="${stdThumb}" alt="" class="w-4 h-4 object-contain shrink-0">` : ''}
-                        <span>Chuẩn (Globe / Wi-Fi)</span>
+                        <span>Icon theo loại</span>
                       </button>
                       <button type="button" onclick="CompaniesUI.selectQrLogo('company-logo')"
                         class="h-9 px-3 rounded-lg text-xs inline-flex items-center gap-2 transition-colors cursor-pointer ${isCompLogo ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'}">

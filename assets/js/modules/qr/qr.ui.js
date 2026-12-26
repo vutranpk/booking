@@ -127,7 +127,7 @@ const QrStudioUI = {
   ],
 
   LOGO_PRESETS: [
-    { id: 'globe-green', label: 'Chuẩn (Globe / Wi-Fi)', src: '' }
+    { id: 'globe-green', label: 'Icon theo loại', src: '' }
   ],
 
   DOT_TYPES: [
@@ -488,7 +488,7 @@ const QrStudioUI = {
                   <button type="button" onclick="QrStudioUI.setCreateLogoPreset('globe-green')"
                     class="h-9 px-3 rounded-lg text-xs inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0 ${isStd ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'}">
                     ${stdThumb ? `<img src="${stdThumb}" alt="" class="w-4 h-4 object-contain shrink-0">` : ''}
-                    <span>Chuẩn (Globe / Wi-Fi / Bank)</span>
+                    <span>Icon theo loại</span>
                   </button>
                   <button type="button" onclick="QrStudioUI.setCreateLogoPreset('company-logo')"
                     class="h-9 px-3 rounded-lg text-xs inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0 ${isCompLogo ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'}">
