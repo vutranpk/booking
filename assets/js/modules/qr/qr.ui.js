@@ -15,15 +15,44 @@ const QrStudioUI = {
 
   state: {
     selectedCompanyId: 'ps-corp',
-    contentType: 'url', // 'url' | 'wifi'
+    contentType: 'url', // 'url' | 'wifi' | 'bank'
     url: 'https://kcoffee.vn',
     wifiSsid: 'K-Coffee_Guest',
     wifiPassword: '',
     wifiSecurity: 'WPA',
+    bankBin: '970436',
+    bankAccount: '',
+    bankAmount: '',
+    bankNote: '',
     logoPresetOverride: null,
     logoSizeOverride: null,
     logoMarginOverride: null
   },
+
+  VIETQR_BANKS: [
+    { bin: '970436', name: 'Vietcombank (VCB)' },
+    { bin: '970407', name: 'Techcombank (TCB)' },
+    { bin: '970422', name: 'MB Bank (MB)' },
+    { bin: '970416', name: 'ACB' },
+    { bin: '970418', name: 'BIDV' },
+    { bin: '970415', name: 'VietinBank (CTG)' },
+    { bin: '970432', name: 'VPBank' },
+    { bin: '970423', name: 'TPBank' },
+    { bin: '970403', name: 'Sacombank (STB)' },
+    { bin: '970437', name: 'HDBank' },
+    { bin: '970441', name: 'VIB' },
+    { bin: '970443', name: 'SHB' },
+    { bin: '970405', name: 'Agribank' },
+    { bin: '970426', name: 'MSB' },
+    { bin: '970448', name: 'OCB' },
+    { bin: '970431', name: 'Eximbank' },
+    { bin: '970440', name: 'SeABank' },
+    { bin: '970449', name: 'LPBank' },
+    { bin: '970428', name: 'Nam A Bank' },
+    { bin: '970424', name: 'Shinhan Bank' },
+    { bin: '458761', name: 'HSBC' },
+    { bin: '970410', name: 'Standard Chartered' }
+  ],
 
   cfgDraft: {
     id: 'ps-corp',
@@ -180,9 +209,14 @@ const QrStudioUI = {
   },
 
   _getGlobeBadgeDataUrl(bgColor = '#43b02a', contentType = 'url') {
-    const iconSvg = contentType === 'wifi'
-      ? `<g fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 42a40 40 0 0 1 56 0"/><path d="M32 54a26 26 0 0 1 36 0"/><path d="M42 66a12 12 0 0 1 16 0"/><circle cx="50" cy="76" r="3.5" fill="#ffffff" stroke="none"/></g>`
-      : `<g fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="50" r="28"/><ellipse cx="50" cy="50" rx="13" ry="28"/><line x1="22" y1="50" x2="78" y2="50"/><path d="M26 35h48M26 65h48"/></g>`;
+    let iconSvg = '';
+    if (contentType === 'wifi') {
+      iconSvg = `<g fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 42a40 40 0 0 1 56 0"/><path d="M32 54a26 26 0 0 1 36 0"/><path d="M42 66a12 12 0 0 1 16 0"/><circle cx="50" cy="76" r="3.5" fill="#ffffff" stroke="none"/></g>`;
+    } else if (contentType === 'bank') {
+      iconSvg = `<g fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 41L50 24l28 17H22z"/><line x1="31" y1="41" x2="31" y2="66"/><line x1="43.5" y1="41" x2="43.5" y2="66"/><line x1="56.5" y1="41" x2="56.5" y2="66"/><line x1="69" y1="41" x2="69" y2="66"/><line x1="22" y1="74" x2="78" y2="74"/></g>`;
+    } else {
+      iconSvg = `<g fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="50" r="28"/><ellipse cx="50" cy="50" rx="13" ry="28"/><line x1="22" y1="50" x2="78" y2="50"/><path d="M26 35h48M26 65h48"/></g>`;
+    }
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="4" y="4" width="92" height="92" rx="18" fill="${bgColor}"/>${iconSvg}</svg>`;
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   },
@@ -236,11 +270,62 @@ const QrStudioUI = {
     }
   },
 
+  _tlv(tag, val) {
+    const s = String(val ?? '');
+    return `${tag}${String(s.length).padStart(2, '0')}${s}`;
+  },
+
+  _stripAccents(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, m => (m === 'đ' ? 'd' : 'D'))
+      .replace(/[^\x20-\x7E]/g, '')
+      .trim();
+  },
+
+  _crc16Ccitt(payload) {
+    let crc = 0xffff;
+    for (let i = 0; i < payload.length; i++) {
+      crc ^= payload.charCodeAt(i) << 8;
+      for (let j = 0; j < 8; j++) {
+        crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+        crc &= 0xffff;
+      }
+    }
+    return crc.toString(16).toUpperCase().padStart(4, '0');
+  },
+
+  _buildVietQrPayload(bin, account, amountRaw, noteRaw) {
+    const cleanBin = String(bin || '970436').replace(/\D/g, '').slice(0, 6);
+    const cleanAcc = String(account || '').replace(/\s+/g, '').replace(/[^a-zA-Z0-9]/g, '');
+    const cleanAmount = String(amountRaw || '').replace(/\D/g, '').replace(/^0+/, '');
+    const cleanNote = this._stripAccents(noteRaw).slice(0, 50);
+
+    const beneficiary = this._tlv('00', cleanBin) + this._tlv('01', cleanAcc || '0000000000');
+    const merchantInfo = this._tlv('00', 'A000000727') + this._tlv('01', beneficiary) + this._tlv('02', 'QRIBFTTA');
+
+    let body = '';
+    body += this._tlv('00', '01');
+    body += this._tlv('01', cleanAmount ? '12' : '11');
+    body += this._tlv('38', merchantInfo);
+    body += this._tlv('53', '704');
+    if (cleanAmount) body += this._tlv('54', cleanAmount);
+    body += this._tlv('58', 'VN');
+    if (cleanNote) body += this._tlv('62', this._tlv('08', cleanNote));
+    body += '6304';
+
+    return body + this._crc16Ccitt(body);
+  },
+
   _buildQrPayload() {
     const s = this.state;
     if (s.contentType === 'wifi') {
       const escWifi = (v) => String(v || '').replace(/([\\;,:""])/g, '\\$1');
       return `WIFI:T:${s.wifiSecurity || 'WPA'};S:${escWifi(s.wifiSsid)};P:${escWifi(s.wifiPassword)};;`;
+    }
+    if (s.contentType === 'bank') {
+      return this._buildVietQrPayload(s.bankBin, s.bankAccount, s.bankAmount, s.bankNote);
     }
     return (s.url || '').trim() || 'https://kcoffee.vn';
   },
@@ -360,7 +445,8 @@ const QrStudioUI = {
               <div class="inline-flex p-1 rounded-xl bg-slate-100 gap-0.5">
                 ${[
                   { id: 'url', label: 'Link URL' },
-                  { id: 'wifi', label: 'Wi-Fi' }
+                  { id: 'wifi', label: 'Wi-Fi' },
+                  { id: 'bank', label: 'Ngân hàng' }
                 ].map(t => `
                   <button type="button" onclick="QrStudioUI.setContentType('${t.id}')"
                     class="px-2.5 py-1.5 rounded-lg text-[11.5px] transition-colors cursor-pointer ${s.contentType === t.id ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'}">
@@ -400,7 +486,7 @@ const QrStudioUI = {
                   <button type="button" onclick="QrStudioUI.setCreateLogoPreset('globe-green')"
                     class="h-9 px-3 rounded-lg text-xs inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0 ${isStd ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'}">
                     ${stdThumb ? `<img src="${stdThumb}" alt="" class="w-4 h-4 object-contain shrink-0">` : ''}
-                    <span>Chuẩn (Globe / Wi-Fi)</span>
+                    <span>Chuẩn (Globe / Wi-Fi / Bank)</span>
                   </button>
                   <button type="button" onclick="QrStudioUI.setCreateLogoPreset('company-logo')"
                     class="h-9 px-3 rounded-lg text-xs inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0 ${isCompLogo ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'}">
@@ -666,6 +752,31 @@ const QrStudioUI = {
             </select>
           </div>
         </div>
+      `;
+    }
+    if (s.contentType === 'bank') {
+      return `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Ngân hàng (NAPAS 247)</label>
+            <select onchange="QrStudioUI.updateField('bankBin', this.value)" class="w-full h-10 px-3 rounded-xl bg-slate-100/80 focus:bg-white border border-transparent focus:border-slate-300 focus:outline-none text-sm sm:text-xs">
+              ${this.VIETQR_BANKS.map(b => `<option value="${b.bin}" ${s.bankBin === b.bin ? 'selected' : ''}>${this._esc(b.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Số tài khoản *</label>
+            <input type="text" inputmode="numeric" value="${this._esc(s.bankAccount)}" oninput="QrStudioUI.updateField('bankAccount', this.value)" placeholder="VD: 0071001234567" class="w-full h-10 px-3 rounded-xl bg-slate-100/80 focus:bg-white border border-transparent focus:border-slate-300 focus:outline-none text-sm sm:text-xs font-mono">
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Số tiền VNĐ (tùy chọn)</label>
+            <input type="number" min="0" step="1000" value="${this._esc(s.bankAmount)}" oninput="QrStudioUI.updateField('bankAmount', this.value)" placeholder="Để trống nếu khách tự nhập" class="w-full h-10 px-3 rounded-xl bg-slate-100/80 focus:bg-white border border-transparent focus:border-slate-300 focus:outline-none text-sm sm:text-xs font-mono">
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Nội dung CK (tùy chọn)</label>
+            <input type="text" maxlength="50" value="${this._esc(s.bankNote)}" oninput="QrStudioUI.updateField('bankNote', this.value)" placeholder="VD: Thanh toan don hang" class="w-full h-10 px-3 rounded-xl bg-slate-100/80 focus:bg-white border border-transparent focus:border-slate-300 focus:outline-none text-sm sm:text-xs">
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-400">Chuẩn VietQR EMVCo — quét trực tiếp trên mọi app ngân hàng &amp; ví điện tử tại Việt Nam.</p>
       `;
     }
     return `
