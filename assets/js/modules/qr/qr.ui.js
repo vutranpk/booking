@@ -55,6 +55,8 @@ const QrStudioUI = {
   ],
   _bankDropdownOpen: false,
   _bankOutsideBound: false,
+  _companyDropdownOpen: false,
+  _companyOutsideBound: false,
 
   cfgDraft: {
     id: 'ps-corp',
@@ -414,29 +416,40 @@ const QrStudioUI = {
               </button>
             </div>
 
-            <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-2 pb-0.5 -mx-5 px-5 sm:mx-0 sm:px-0 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              ${companies.map(c => {
-                const isSelected = c.id === activeCompany?.id;
-                const cLogo = c.brand_logo || this._getCompanyLogoThumb(c);
+            <div class="relative" id="qr-company-dropdown-wrap">
+              ${(() => {
+                const activeLogo = activeCompany?.brand_logo || this._getCompanyLogoThumb(activeCompany);
                 return `
-                  <button type="button" onclick="QrStudioUI.selectCompany('${this._esc(c.id)}')"
-                    aria-pressed="${isSelected ? 'true' : 'false'}"
-                    class="h-10 px-3.5 rounded-xl inline-flex items-center gap-2.5 shrink-0 snap-start transition-all duration-150 cursor-pointer ${isSelected
-                      ? 'bg-white border border-slate-900 ring-2 ring-slate-900/10 text-slate-900 shadow-2xs opacity-100 font-semibold'
-                      : 'bg-slate-100/80 border border-transparent text-slate-600 opacity-45 hover:opacity-85 hover:bg-slate-100 font-medium'
-                    }">
-                    ${cLogo
-                      ? `<img src="${cLogo}" alt="" class="w-5 h-5 object-contain shrink-0 ${isSelected ? '' : 'grayscale-[35%]'}">`
-                      : `<span class="w-5 h-5 rounded-md bg-slate-200/80 text-slate-700 font-bold text-[10px] flex items-center justify-center shrink-0">${this._esc((c.name || 'C').slice(0, 2).toUpperCase())}</span>`
-                    }
-                    <span class="text-xs whitespace-nowrap">${this._esc(c.name)}</span>
-                    <span class="inline-flex items-center gap-1 shrink-0">
-                      <span class="w-2 h-2 rounded-full" style="background:${this._esc(c.dotColor || '#163362')};"></span>
-                      <span class="w-2 h-2 rounded-full" style="background:${this._esc(c.cornerSquareColor || '#43b02a')};"></span>
+                  <button type="button" id="qr-company-dropdown-trigger" onclick="QrStudioUI.toggleCompanyDropdown()" aria-expanded="false"
+                    class="w-full h-10 px-3 rounded-xl bg-slate-100/80 hover:bg-white border border-transparent hover:border-slate-200 focus:bg-white focus:border-slate-300 focus:outline-none flex items-center justify-between gap-2 text-left transition-colors cursor-pointer">
+                    <span class="flex items-center gap-2.5 min-w-0">
+                      ${activeLogo
+                        ? `<img src="${activeLogo}" alt="" class="w-5 h-5 object-contain shrink-0">`
+                        : `<span class="w-5 h-5 rounded-md bg-white border border-slate-200/80 text-slate-700 font-bold text-[10px] flex items-center justify-center shrink-0">${this._esc((activeCompany?.name || 'C').slice(0, 2).toUpperCase())}</span>`
+                      }
+                      <span class="text-sm sm:text-xs font-medium text-slate-900 truncate">${this._esc(activeCompany?.name || 'Chọn công ty')}</span>
+                      <span class="inline-flex items-center gap-1 shrink-0">
+                        <span class="w-2 h-2 rounded-full" style="background:${this._esc(activeCompany?.dotColor || '#163362')};"></span>
+                        <span class="w-2 h-2 rounded-full" style="background:${this._esc(activeCompany?.cornerSquareColor || '#43b02a')};"></span>
+                      </span>
                     </span>
+                    <svg id="qr-company-dropdown-chevron" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                   </button>
+
+                  <div id="qr-company-dropdown-menu" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl border border-slate-200/90 shadow-xl z-40 overflow-hidden">
+                    <div class="p-2 border-b border-slate-100 bg-slate-50/60">
+                      <div class="relative">
+                        <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/></svg>
+                        <input id="qr-company-search-input" type="text" oninput="QrStudioUI.filterCompanyDropdown(this.value)" placeholder="Tìm nhanh công ty / thương hiệu..."
+                          class="w-full h-8 pl-8 pr-2.5 rounded-lg bg-white border border-slate-200/80 focus:border-slate-400 focus:outline-none text-xs text-slate-800 placeholder:text-slate-400">
+                      </div>
+                    </div>
+                    <div id="qr-company-dropdown-list" class="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                      ${this._renderCompanyOptionsHtml('')}
+                    </div>
+                  </div>
                 `;
-              }).join('')}
+              })()}
             </div>
           </div>
 
@@ -805,11 +818,90 @@ const QrStudioUI = {
     `;
   },
 
+  _renderCompanyOptionsHtml(query = '') {
+    const q = this._stripAccents(query).toLowerCase();
+    const companies = this.getCompanies();
+    const activeCompany = this.getActiveCompany();
+    const filtered = companies.filter(c => {
+      if (!q) return true;
+      return this._stripAccents(c.name).toLowerCase().includes(q)
+        || this._stripAccents(c.website || '').toLowerCase().includes(q);
+    });
+    if (!filtered.length) {
+      return `<div class="px-3.5 py-4 text-center text-[11px] text-slate-400">Không tìm thấy công ty phù hợp</div>`;
+    }
+    return filtered.map(c => {
+      const isSelected = c.id === activeCompany?.id;
+      const cLogo = c.brand_logo || this._getCompanyLogoThumb(c);
+      return `
+        <button type="button" onclick="QrStudioUI.selectCompany('${this._esc(c.id)}')"
+          class="w-full px-3 py-2.5 text-left hover:bg-slate-50 flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${isSelected ? 'bg-slate-50/90' : ''}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            ${cLogo
+              ? `<img src="${cLogo}" alt="" class="w-5 h-5 object-contain shrink-0">`
+              : `<span class="w-5 h-5 rounded-md bg-slate-100 text-slate-700 font-bold text-[10px] flex items-center justify-center shrink-0">${this._esc((c.name || 'C').slice(0, 2).toUpperCase())}</span>`
+            }
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-900 truncate">${this._esc(c.name)}</div>
+              <div class="flex items-center gap-1.5 text-[10.5px] text-slate-400">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${this._esc(c.dotColor || '#163362')};"></span>
+                <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${this._esc(c.cornerSquareColor || '#43b02a')};"></span>
+                <span class="truncate">${this._esc(c.website || 'Chuẩn thương hiệu')}</span>
+              </div>
+            </div>
+          </div>
+          ${isSelected ? `<svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>` : ''}
+        </button>
+      `;
+    }).join('');
+  },
+
+  toggleCompanyDropdown(force = null) {
+    this._companyDropdownOpen = force !== null ? Boolean(force) : !this._companyDropdownOpen;
+    const menu = document.getElementById('qr-company-dropdown-menu');
+    const chev = document.getElementById('qr-company-dropdown-chevron');
+    const trig = document.getElementById('qr-company-dropdown-trigger');
+    if (menu) menu.classList.toggle('hidden', !this._companyDropdownOpen);
+    if (chev) chev.classList.toggle('rotate-180', this._companyDropdownOpen);
+    if (trig) trig.setAttribute('aria-expanded', this._companyDropdownOpen ? 'true' : 'false');
+
+    if (this._companyDropdownOpen) {
+      const searchEl = document.getElementById('qr-company-search-input');
+      if (searchEl) {
+        searchEl.value = '';
+        this.filterCompanyDropdown('');
+        setTimeout(() => searchEl.focus(), 30);
+      }
+    }
+
+    if (!this._companyOutsideBound) {
+      this._companyOutsideBound = true;
+      document.addEventListener('click', (e) => {
+        if (!this._companyDropdownOpen) return;
+        const wrap = document.getElementById('qr-company-dropdown-wrap');
+        if (wrap && !wrap.contains(e.target)) {
+          this.toggleCompanyDropdown(false);
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && this._companyDropdownOpen) {
+          this.toggleCompanyDropdown(false);
+        }
+      });
+    }
+  },
+
+  filterCompanyDropdown(query) {
+    const listEl = document.getElementById('qr-company-dropdown-list');
+    if (listEl) listEl.innerHTML = this._renderCompanyOptionsHtml(query);
+  },
+
   selectCompany(companyId) {
     this.state.selectedCompanyId = companyId;
     this.state.logoPresetOverride = null;
     this.state.logoSizeOverride = null;
     this.state.logoMarginOverride = null;
+    this._companyDropdownOpen = false;
     this.render();
   },
 
