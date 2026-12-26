@@ -2713,16 +2713,14 @@ const EventsUI = {
             class="w-full min-h-[44px] sm:min-h-[40px] rounded-xl border border-slate-200 bg-slate-50/80 focus:bg-white px-3 py-2.5 text-sm sm:text-xs text-slate-900">
         </div>
 
-        <div class="pt-3 border-t border-slate-100 space-y-2">
-          <div class="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2">
-            <button type="button" onclick="EventsUI.closeModal('guest-form-modal')" class="h-10 sm:h-9 px-4 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 text-xs font-medium cursor-pointer">Hủy</button>
-            <button type="submit" class="h-10 sm:h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer">${g ? 'Lưu thay đổi' : 'Lưu khách mời'}</button>
-          </div>
+        <div class="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
           ${g ? `
-            <div class="text-center sm:text-right">
-              <button type="button" onclick="EventsUI.closeModal('guest-form-modal'); EventsUI.confirmDeleteGuest('${this._esc(g.guest_id)}')" class="text-xs font-medium text-rose-600 hover:underline py-1 cursor-pointer">Xóa khách mời</button>
-            </div>
-          ` : ''}
+            <button type="button" onclick="EventsUI.closeModal('guest-form-modal'); EventsUI.confirmDeleteGuest('${this._esc(g.guest_id)}')" class="h-10 sm:h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-medium cursor-pointer transition-colors">Xóa khách mời</button>
+          ` : '<span></span>'}
+          <div class="grid grid-cols-2 sm:flex sm:items-center gap-2">
+            <button type="button" onclick="EventsUI.closeModal('guest-form-modal')" class="h-10 sm:h-9 px-4 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 text-xs font-medium cursor-pointer transition-colors">Hủy</button>
+            <button type="submit" class="h-10 sm:h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer transition-colors shadow-2xs">${g ? 'Lưu thay đổi' : 'Lưu khách mời'}</button>
+          </div>
         </div>
       </form>`;
 
