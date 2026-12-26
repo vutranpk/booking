@@ -53,10 +53,17 @@ const QrStudioUI = {
     { bin: '458761', short: 'HSBC', name: 'HSBC' },
     { bin: '970410', short: 'SC', name: 'Standard Chartered' }
   ],
+  WIFI_SECURITIES: [
+    { id: 'WPA', label: 'WPA / WPA2' },
+    { id: 'WEP', label: 'WEP' },
+    { id: 'nopass', label: 'Không mật khẩu' }
+  ],
   _bankDropdownOpen: false,
   _bankOutsideBound: false,
   _companyDropdownOpen: false,
   _companyOutsideBound: false,
+  _wifiSecDropdownOpen: false,
+  _wifiSecOutsideBound: false,
 
   cfgDraft: {
     id: 'ps-corp',
@@ -758,13 +765,30 @@ const QrStudioUI = {
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Mật khẩu</label>
             <input type="text" value="${this._esc(s.wifiPassword)}" oninput="QrStudioUI.updateField('wifiPassword', this.value)" placeholder="Để trống nếu mở" class="w-full h-10 px-3 rounded-xl bg-slate-100/80 focus:bg-white border border-transparent focus:border-slate-300 focus:outline-none text-sm sm:text-xs">
           </div>
-          <div>
+          <div class="relative" id="qr-wifisec-dropdown-wrap">
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Bảo mật</label>
-            <select onchange="QrStudioUI.updateField('wifiSecurity', this.value)" class="w-full h-10 px-3 rounded-xl bg-slate-100/80 focus:bg-white border border-transparent focus:border-slate-300 focus:outline-none text-sm sm:text-xs">
-              <option value="WPA" ${s.wifiSecurity === 'WPA' ? 'selected' : ''}>WPA / WPA2</option>
-              <option value="WEP" ${s.wifiSecurity === 'WEP' ? 'selected' : ''}>WEP</option>
-              <option value="nopass" ${s.wifiSecurity === 'nopass' ? 'selected' : ''}>Không mật khẩu</option>
-            </select>
+            ${(() => {
+              const activeSec = this.WIFI_SECURITIES.find(item => item.id === s.wifiSecurity) || this.WIFI_SECURITIES[0];
+              return `
+                <button type="button" id="qr-wifisec-dropdown-trigger" onclick="QrStudioUI.toggleWifiSecDropdown()" aria-expanded="false"
+                  class="w-full h-10 px-3 rounded-xl bg-slate-100/80 hover:bg-white border border-transparent hover:border-slate-200 focus:bg-white focus:border-slate-300 focus:outline-none flex items-center justify-between gap-2 text-left transition-colors cursor-pointer">
+                  <span class="text-sm sm:text-xs font-medium text-slate-900 truncate">${this._esc(activeSec.label)}</span>
+                  <svg id="qr-wifisec-dropdown-chevron" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div id="qr-wifisec-dropdown-menu" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl border border-slate-200/90 shadow-xl z-40 overflow-hidden divide-y divide-slate-100">
+                  ${this.WIFI_SECURITIES.map(item => {
+                    const isSelected = item.id === activeSec.id;
+                    return `
+                      <button type="button" onclick="QrStudioUI.selectWifiSec('${item.id}')"
+                        class="w-full px-3 py-2.5 text-left hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors cursor-pointer ${isSelected ? 'bg-slate-50/90' : ''}">
+                        <span class="text-xs font-semibold text-slate-900 truncate">${this._esc(item.label)}</span>
+                        ${isSelected ? `<svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>` : ''}
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              `;
+            })()}
           </div>
         </div>
       `;
@@ -1000,8 +1024,42 @@ const QrStudioUI = {
     this.render();
   },
 
+  toggleWifiSecDropdown(force = null) {
+    this._wifiSecDropdownOpen = force !== null ? Boolean(force) : !this._wifiSecDropdownOpen;
+    const menu = document.getElementById('qr-wifisec-dropdown-menu');
+    const chev = document.getElementById('qr-wifisec-dropdown-chevron');
+    const trig = document.getElementById('qr-wifisec-dropdown-trigger');
+    if (menu) menu.classList.toggle('hidden', !this._wifiSecDropdownOpen);
+    if (chev) chev.classList.toggle('rotate-180', this._wifiSecDropdownOpen);
+    if (trig) trig.setAttribute('aria-expanded', this._wifiSecDropdownOpen ? 'true' : 'false');
+
+    if (!this._wifiSecOutsideBound) {
+      this._wifiSecOutsideBound = true;
+      document.addEventListener('click', (e) => {
+        if (!this._wifiSecDropdownOpen) return;
+        const wrap = document.getElementById('qr-wifisec-dropdown-wrap');
+        if (wrap && !wrap.contains(e.target)) {
+          this.toggleWifiSecDropdown(false);
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && this._wifiSecDropdownOpen) {
+          this.toggleWifiSecDropdown(false);
+        }
+      });
+    }
+  },
+
+  selectWifiSec(sec) {
+    this.state.wifiSecurity = sec;
+    this._wifiSecDropdownOpen = false;
+    this.render();
+  },
+
   setContentType(type) {
     this._bankDropdownOpen = false;
+    this._companyDropdownOpen = false;
+    this._wifiSecDropdownOpen = false;
     this.state.contentType = type;
     this.render();
   },
