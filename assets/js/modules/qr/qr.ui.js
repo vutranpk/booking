@@ -414,14 +414,14 @@ const QrStudioUI = {
               </button>
             </div>
 
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-2 pb-0.5 -mx-5 px-5 sm:mx-0 sm:px-0 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               ${companies.map(c => {
                 const isSelected = c.id === activeCompany?.id;
                 const cLogo = c.brand_logo || this._getCompanyLogoThumb(c);
                 return `
                   <button type="button" onclick="QrStudioUI.selectCompany('${this._esc(c.id)}')"
                     aria-pressed="${isSelected ? 'true' : 'false'}"
-                    class="h-10 px-3.5 rounded-xl inline-flex items-center gap-2.5 transition-all duration-150 cursor-pointer ${isSelected
+                    class="h-10 px-3.5 rounded-xl inline-flex items-center gap-2.5 shrink-0 snap-start transition-all duration-150 cursor-pointer ${isSelected
                       ? 'bg-white border border-slate-900 ring-2 ring-slate-900/10 text-slate-900 shadow-2xs opacity-100 font-semibold'
                       : 'bg-slate-100/80 border border-transparent text-slate-600 opacity-45 hover:opacity-85 hover:bg-slate-100 font-medium'
                     }">
