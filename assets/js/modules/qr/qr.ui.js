@@ -30,29 +30,31 @@ const QrStudioUI = {
   },
 
   VIETQR_BANKS: [
-    { bin: '970436', name: 'Vietcombank (VCB)' },
-    { bin: '970407', name: 'Techcombank (TCB)' },
-    { bin: '970422', name: 'MB Bank (MB)' },
-    { bin: '970416', name: 'ACB' },
-    { bin: '970418', name: 'BIDV' },
-    { bin: '970415', name: 'VietinBank (CTG)' },
-    { bin: '970432', name: 'VPBank' },
-    { bin: '970423', name: 'TPBank' },
-    { bin: '970403', name: 'Sacombank (STB)' },
-    { bin: '970437', name: 'HDBank' },
-    { bin: '970441', name: 'VIB' },
-    { bin: '970443', name: 'SHB' },
-    { bin: '970405', name: 'Agribank' },
-    { bin: '970426', name: 'MSB' },
-    { bin: '970448', name: 'OCB' },
-    { bin: '970431', name: 'Eximbank' },
-    { bin: '970440', name: 'SeABank' },
-    { bin: '970449', name: 'LPBank' },
-    { bin: '970428', name: 'Nam A Bank' },
-    { bin: '970424', name: 'Shinhan Bank' },
-    { bin: '458761', name: 'HSBC' },
-    { bin: '970410', name: 'Standard Chartered' }
+    { bin: '970436', short: 'VCB', name: 'Vietcombank' },
+    { bin: '970407', short: 'TCB', name: 'Techcombank' },
+    { bin: '970422', short: 'MB', name: 'MB Bank' },
+    { bin: '970416', short: 'ACB', name: 'ACB' },
+    { bin: '970418', short: 'BIDV', name: 'BIDV' },
+    { bin: '970415', short: 'CTG', name: 'VietinBank' },
+    { bin: '970432', short: 'VPB', name: 'VPBank' },
+    { bin: '970423', short: 'TPB', name: 'TPBank' },
+    { bin: '970403', short: 'STB', name: 'Sacombank' },
+    { bin: '970437', short: 'HDB', name: 'HDBank' },
+    { bin: '970441', short: 'VIB', name: 'VIB' },
+    { bin: '970443', short: 'SHB', name: 'SHB' },
+    { bin: '970405', short: 'AGR', name: 'Agribank' },
+    { bin: '970426', short: 'MSB', name: 'MSB' },
+    { bin: '970448', short: 'OCB', name: 'OCB' },
+    { bin: '970431', short: 'EIB', name: 'Eximbank' },
+    { bin: '970440', short: 'SEAB', name: 'SeABank' },
+    { bin: '970449', short: 'LPB', name: 'LPBank' },
+    { bin: '970428', short: 'NAB', name: 'Nam A Bank' },
+    { bin: '970424', short: 'SHBVN', name: 'Shinhan Bank' },
+    { bin: '458761', short: 'HSBC', name: 'HSBC' },
+    { bin: '970410', short: 'SC', name: 'Standard Chartered' }
   ],
+  _bankDropdownOpen: false,
+  _bankOutsideBound: false,
 
   cfgDraft: {
     id: 'ps-corp',
@@ -755,13 +757,32 @@ const QrStudioUI = {
       `;
     }
     if (s.contentType === 'bank') {
+      const selectedBank = this.VIETQR_BANKS.find(b => b.bin === s.bankBin) || this.VIETQR_BANKS[0];
       return `
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div>
+          <div class="relative" id="qr-bank-dropdown-wrap">
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Ngân hàng (NAPAS 247)</label>
-            <select onchange="QrStudioUI.updateField('bankBin', this.value)" class="w-full h-10 px-3 rounded-xl bg-slate-100/80 focus:bg-white border border-transparent focus:border-slate-300 focus:outline-none text-sm sm:text-xs">
-              ${this.VIETQR_BANKS.map(b => `<option value="${b.bin}" ${s.bankBin === b.bin ? 'selected' : ''}>${this._esc(b.name)}</option>`).join('')}
-            </select>
+            <button type="button" id="qr-bank-dropdown-trigger" onclick="QrStudioUI.toggleBankDropdown()" aria-expanded="false"
+              class="w-full h-10 px-3 rounded-xl bg-slate-100/80 hover:bg-white border border-transparent hover:border-slate-200 focus:bg-white focus:border-slate-300 focus:outline-none flex items-center justify-between gap-2 text-left transition-colors cursor-pointer">
+              <span class="flex items-center gap-2 min-w-0">
+                <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/80 text-[10px] font-bold text-slate-700 font-mono shrink-0">${this._esc(selectedBank.short)}</span>
+                <span class="text-sm sm:text-xs font-medium text-slate-900 truncate">${this._esc(selectedBank.name)}</span>
+              </span>
+              <svg id="qr-bank-dropdown-chevron" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+
+            <div id="qr-bank-dropdown-menu" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl border border-slate-200/90 shadow-xl z-40 overflow-hidden">
+              <div class="p-2 border-b border-slate-100 bg-slate-50/60">
+                <div class="relative">
+                  <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/></svg>
+                  <input id="qr-bank-search-input" type="text" oninput="QrStudioUI.filterBankDropdown(this.value)" placeholder="Tìm tên, mã (VCB, MB) hoặc BIN..."
+                    class="w-full h-8 pl-8 pr-2.5 rounded-lg bg-white border border-slate-200/80 focus:border-slate-400 focus:outline-none text-xs text-slate-800 placeholder:text-slate-400">
+                </div>
+              </div>
+              <div id="qr-bank-dropdown-list" class="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                ${this._renderBankOptionsHtml('')}
+              </div>
+            </div>
           </div>
           <div>
             <label class="block text-[11px] font-medium text-slate-600 mb-1">Số tài khoản *</label>
@@ -814,7 +835,81 @@ const QrStudioUI = {
     this.render();
   },
 
+  _renderBankOptionsHtml(query = '') {
+    const q = this._stripAccents(query).toLowerCase();
+    const filtered = this.VIETQR_BANKS.filter(b => {
+      if (!q) return true;
+      return b.name.toLowerCase().includes(q) || b.short.toLowerCase().includes(q) || b.bin.includes(q);
+    });
+    if (!filtered.length) {
+      return `<div class="px-3.5 py-4 text-center text-[11px] text-slate-400">Không tìm thấy ngân hàng phù hợp</div>`;
+    }
+    return filtered.map(b => {
+      const isSelected = b.bin === this.state.bankBin;
+      return `
+        <button type="button" onclick="QrStudioUI.selectBank('${b.bin}')"
+          class="w-full px-3 py-2.5 text-left hover:bg-slate-50 flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${isSelected ? 'bg-slate-50/90' : ''}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200/70 text-[10px] font-bold text-slate-700 font-mono shrink-0 min-w-[40px] text-center">${this._esc(b.short)}</span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-900 truncate">${this._esc(b.name)}</div>
+              <div class="text-[10.5px] font-mono text-slate-400">BIN ${this._esc(b.bin)}</div>
+            </div>
+          </div>
+          ${isSelected ? `<svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>` : ''}
+        </button>
+      `;
+    }).join('');
+  },
+
+  toggleBankDropdown(force = null) {
+    this._bankDropdownOpen = force !== null ? Boolean(force) : !this._bankDropdownOpen;
+    const menu = document.getElementById('qr-bank-dropdown-menu');
+    const chev = document.getElementById('qr-bank-dropdown-chevron');
+    const trig = document.getElementById('qr-bank-dropdown-trigger');
+    if (menu) menu.classList.toggle('hidden', !this._bankDropdownOpen);
+    if (chev) chev.classList.toggle('rotate-180', this._bankDropdownOpen);
+    if (trig) trig.setAttribute('aria-expanded', this._bankDropdownOpen ? 'true' : 'false');
+
+    if (this._bankDropdownOpen) {
+      const searchEl = document.getElementById('qr-bank-search-input');
+      if (searchEl) {
+        searchEl.value = '';
+        this.filterBankDropdown('');
+        setTimeout(() => searchEl.focus(), 30);
+      }
+    }
+
+    if (!this._bankOutsideBound) {
+      this._bankOutsideBound = true;
+      document.addEventListener('click', (e) => {
+        if (!this._bankDropdownOpen) return;
+        const wrap = document.getElementById('qr-bank-dropdown-wrap');
+        if (wrap && !wrap.contains(e.target)) {
+          this.toggleBankDropdown(false);
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && this._bankDropdownOpen) {
+          this.toggleBankDropdown(false);
+        }
+      });
+    }
+  },
+
+  filterBankDropdown(query) {
+    const listEl = document.getElementById('qr-bank-dropdown-list');
+    if (listEl) listEl.innerHTML = this._renderBankOptionsHtml(query);
+  },
+
+  selectBank(bin) {
+    this.state.bankBin = bin;
+    this._bankDropdownOpen = false;
+    this.render();
+  },
+
   setContentType(type) {
+    this._bankDropdownOpen = false;
     this.state.contentType = type;
     this.render();
   },
