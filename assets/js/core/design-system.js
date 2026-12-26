@@ -718,3 +718,211 @@ const SystemLoader = {
 
 window.SystemLoader = SystemLoader;
 
+/**
+ * KDropdown - Unified Design System Custom Dropdown Enhancer
+ * Automatically upgrades native <select> elements to K-Workspace custom dropdowns
+ * while keeping the underlying <select> synced for forms, IDs, and onchange handlers.
+ */
+const KDropdown = {
+  _observer: null,
+  _globalBound: false,
+  _openMenu: null,
+
+  _esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
+  _stripAccents(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, m => (m === 'đ' ? 'd' : 'D'))
+      .toLowerCase();
+  },
+
+  _closeAll(exceptWrap = null) {
+    document.querySelectorAll('[data-k-dropdown-wrap="1"]').forEach((wrap) => {
+      if (exceptWrap && wrap === exceptWrap) return;
+      const menu = wrap.querySelector('[data-k-dropdown-menu="1"]');
+      const chev = wrap.querySelector('[data-k-dropdown-chev="1"]');
+      const trig = wrap.querySelector('[data-k-dropdown-trig="1"]');
+      if (menu) menu.classList.add('hidden');
+      if (chev) chev.classList.remove('rotate-180');
+      if (trig) trig.setAttribute('aria-expanded', 'false');
+    });
+    if (!exceptWrap) this._openMenu = null;
+  },
+
+  _bindGlobal() {
+    if (this._globalBound) return;
+    this._globalBound = true;
+    document.addEventListener('click', (e) => {
+      const activeWrap = e.target.closest('[data-k-dropdown-wrap="1"]');
+      if (!activeWrap) this._closeAll();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this._closeAll();
+    });
+  },
+
+  enhance(select) {
+    if (!select || select.tagName !== 'SELECT') return;
+    if (select.dataset.kDropdown === '1' || select.dataset.kNative === 'true') return;
+    if (select.multiple || select.classList.contains('sr-only') || select.classList.contains('hidden')) return;
+    if (!select.parentElement) return;
+
+    this._bindGlobal();
+    select.dataset.kDropdown = '1';
+
+    const origClass = select.className || '';
+    const isFull = /\bw-full\b/.test(origClass);
+    const isFlex1 = /\bflex-1\b/.test(origClass);
+    const heightCls = /\bh-8\b/.test(origClass) ? 'h-8' : (/\bh-9\b/.test(origClass) ? 'h-9' : 'h-10');
+
+    const wrap = document.createElement('div');
+    wrap.dataset.kDropdownWrap = '1';
+    wrap.className = `relative ${isFull ? 'w-full' : (isFlex1 ? 'flex-1 min-w-0' : 'inline-block min-w-[120px]')}`;
+
+    select.parentElement.insertBefore(wrap, select);
+    wrap.appendChild(select);
+    select.className = 'sr-only pointer-events-none';
+    select.tabIndex = -1;
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.dataset.kDropdownTrig = '1';
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.className = `w-full ${heightCls} px-3 rounded-xl bg-slate-100/80 hover:bg-white border border-transparent hover:border-slate-200 focus:bg-white focus:border-slate-300 focus:outline-none flex items-center justify-between gap-2 text-left transition-colors cursor-pointer`;
+    trigger.innerHTML = `
+      <span data-k-dropdown-label="1" class="text-xs font-medium text-slate-900 truncate"></span>
+      <svg data-k-dropdown-chev="1" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+    `;
+
+    const menu = document.createElement('div');
+    menu.dataset.kDropdownMenu = '1';
+    menu.className = 'hidden absolute left-0 min-w-full w-max max-w-[300px] top-full mt-1.5 bg-white rounded-2xl border border-slate-200/90 shadow-xl z-[70] overflow-hidden';
+
+    wrap.appendChild(trigger);
+    wrap.appendChild(menu);
+
+    const renderOptions = (query = '') => {
+      const q = this._stripAccents(query);
+      const opts = Array.from(select.options || []);
+      const showSearch = opts.length >= 7;
+
+      let searchBox = menu.querySelector('[data-k-dropdown-search-wrap="1"]');
+      if (showSearch && !searchBox) {
+        searchBox = document.createElement('div');
+        searchBox.dataset.kDropdownSearchWrap = '1';
+        searchBox.className = 'p-2 border-b border-slate-100 bg-slate-50/60';
+        searchBox.innerHTML = `
+          <input data-k-dropdown-search="1" type="text" placeholder="Tìm nhanh..." class="w-full h-8 px-2.5 rounded-lg bg-white border border-slate-200/80 focus:border-slate-400 focus:outline-none text-xs text-slate-800 placeholder:text-slate-400">
+        `;
+        menu.prepend(searchBox);
+        searchBox.querySelector('input').addEventListener('input', (e) => renderOptions(e.target.value));
+      } else if (!showSearch && searchBox) {
+        searchBox.remove();
+      }
+
+      let listEl = menu.querySelector('[data-k-dropdown-list="1"]');
+      if (!listEl) {
+        listEl = document.createElement('div');
+        listEl.dataset.kDropdownList = '1';
+        listEl.className = 'max-h-56 overflow-y-auto divide-y divide-slate-100';
+        menu.appendChild(listEl);
+      }
+
+      const filtered = opts.filter(o => !q || this._stripAccents(o.textContent).includes(q));
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="px-3.5 py-3 text-center text-[11px] text-slate-400">Không có kết quả</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((o) => {
+        const isSel = o.value === select.value;
+        return `
+          <button type="button" data-val="${this._esc(o.value)}"
+            class="w-full px-3 py-2.5 text-left hover:bg-slate-50 flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${isSel ? 'bg-slate-50/90' : ''}">
+            <span class="text-xs font-medium text-slate-900 truncate">${this._esc(o.textContent)}</span>
+            ${isSel ? `<svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('button[data-val]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          select.value = btn.dataset.val;
+          this._closeAll();
+          syncTrigger();
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+      });
+    };
+
+    const syncTrigger = () => {
+      const labelEl = trigger.querySelector('[data-k-dropdown-label="1"]');
+      const selOpt = select.options[select.selectedIndex] || select.options[0];
+      if (labelEl) labelEl.textContent = selOpt ? selOpt.textContent : 'Chọn...';
+    };
+
+    trigger.addEventListener('click', () => {
+      const isOpen = !menu.classList.contains('hidden');
+      if (isOpen) {
+        this._closeAll();
+      } else {
+        this._closeAll(wrap);
+        renderOptions('');
+        menu.classList.remove('hidden');
+        trigger.querySelector('[data-k-dropdown-chev="1"]')?.classList.add('rotate-180');
+        trigger.setAttribute('aria-expanded', 'true');
+        const searchInp = menu.querySelector('[data-k-dropdown-search="1"]');
+        if (searchInp) {
+          searchInp.value = '';
+          setTimeout(() => searchInp.focus(), 30);
+        }
+      }
+    });
+
+    select.addEventListener('change', syncTrigger);
+    const optObserver = new MutationObserver(() => {
+      syncTrigger();
+      if (!menu.classList.contains('hidden')) renderOptions('');
+    });
+    optObserver.observe(select, { childList: true, subtree: true, attributes: true });
+
+    syncTrigger();
+  },
+
+  refresh(root = document) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('select').forEach((sel) => this.enhance(sel));
+  },
+
+  init() {
+    this.refresh(document);
+    if (this._observer || !document.body) return;
+    this._observer = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        for (const node of m.addedNodes) {
+          if (node.nodeType !== 1) continue;
+          if (node.tagName === 'SELECT') this.enhance(node);
+          else if (node.querySelectorAll) this.refresh(node);
+        }
+      }
+    });
+    this._observer.observe(document.body, { childList: true, subtree: true });
+  }
+};
+
+window.KDropdown = KDropdown;
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => KDropdown.init());
+} else {
+  KDropdown.init();
+}
+
