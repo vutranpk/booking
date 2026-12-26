@@ -113,6 +113,11 @@
       -moz-osx-font-smoothing: grayscale;
       letter-spacing: -0.011em;
     }
+    @media (max-width: 1023px) {
+      html {
+        scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+      }
+    }
     .font-sans {
       font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
       font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
@@ -459,7 +464,7 @@
   </style>
 
   <!-- 🎨 CENTRALIZED DESIGN SYSTEM -->
-  <script src="assets/js/core/design-system.js?v=20261126.1815"></script>
+  <script src="assets/js/core/design-system.js?v=20261226.1030"></script>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -645,15 +650,15 @@
               <div class="overflow-hidden">
                 <div class="sidebar-sublist bg-slate-200/45 rounded-xl p-1 space-y-0.5">
                   <div id="sidebar-extensions-group" class="space-y-0.5 hidden">
-                    <button onclick="App.openSignaturePicker()" type="button" class="w-full text-left px-2 py-2 rounded-lg text-[12.5px] font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center gap-2 transition-colors cursor-pointer group" title="Mở chọn công ty tạo chữ ký email">
+                    <button onclick="BookingUI.switchTab('signature')" data-tab="signature" id="sidebar-tab-signature" title="Tạo chữ ký email theo nhận diện công ty" class="booking-nav-tab w-full text-left px-2 py-2 rounded-lg text-[12.5px] font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center gap-2 transition-colors hidden cursor-pointer">
                       <svg class="w-3.5 h-3.5 opacity-75 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                       <span class="truncate">Chữ ký email</span>
                     </button>
 
-                    <a href="new-personnel/index.html" class="w-full text-left px-2 py-2 rounded-lg text-[12.5px] font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center gap-2 transition-colors cursor-pointer group" title="Mở công cụ tạo ảnh chào mừng nhân sự mới">
+                    <button onclick="BookingUI.switchTab('onboarding')" data-tab="onboarding" id="sidebar-tab-onboarding" title="Tạo ảnh chào mừng nhân sự mới (Xuất A4)" class="booking-nav-tab w-full text-left px-2 py-2 rounded-lg text-[12.5px] font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center gap-2 transition-colors hidden cursor-pointer">
                       <svg class="w-3.5 h-3.5 opacity-75 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                       <span class="truncate">Ảnh onboarding</span>
-                    </a>
+                    </button>
 
                     <button onclick="BookingUI.switchTab('qr-studio')" data-tab="qr-studio" id="sidebar-tab-qr-studio" title="Tạo QR Code thương hiệu (SVG)" class="booking-nav-tab w-full text-left px-2 py-2 rounded-lg text-[12.5px] font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center gap-2 transition-colors hidden cursor-pointer">
                       <svg class="w-3.5 h-3.5 opacity-75 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2m4-3v6m-4 0h4"/></svg>
@@ -1035,7 +1040,7 @@
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse flex-shrink-0"></span>
                   <span id="overview-shifts-subtitle" class="hidden sm:inline text-xs text-slate-400 font-normal flex-shrink-0">Trực tiếp</span>
                 </div>
-                <button onclick="BookingUI.switchTab('timeline')" class="text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap flex-shrink-0">
+                <button onclick="BookingUI.switchTab('timeline')" class="min-h-[38px] sm:min-h-0 px-2 -mr-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap flex-shrink-0">
                   <span>Xem tất cả</span>
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 </button>
@@ -1086,9 +1091,9 @@
                     <span id="overview-chart-year-badge" class="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">7 ngày qua</span>
                   </div>
                 </div>
-                <div id="overview-chart-range-pills" class="inline-flex items-center bg-slate-100/80 rounded-xl p-0.5 text-[11px] font-medium text-slate-500 self-start sm:self-auto">
-                  <button type="button" data-chart-range="7d" onclick="BookingUI.setOverviewChartRange('7d')" class="px-2.5 py-1 rounded-lg bg-white text-slate-900 font-semibold shadow-2xs transition-colors cursor-pointer">7 ngày</button>
-                  <button type="button" data-chart-range="30d" onclick="BookingUI.setOverviewChartRange('30d')" class="px-2.5 py-1 rounded-lg hover:text-slate-900 transition-colors cursor-pointer">30 ngày</button>
+                <div id="overview-chart-range-pills" class="inline-flex items-center bg-slate-100/80 rounded-xl p-1 sm:p-0.5 text-[11px] font-medium text-slate-500 self-start sm:self-auto">
+                  <button type="button" data-chart-range="7d" onclick="BookingUI.setOverviewChartRange('7d')" class="min-h-[36px] sm:min-h-0 px-3 sm:px-2.5 py-1 rounded-lg bg-white text-slate-900 font-semibold shadow-2xs inline-flex items-center transition-colors cursor-pointer">7 ngày</button>
+                  <button type="button" data-chart-range="30d" onclick="BookingUI.setOverviewChartRange('30d')" class="min-h-[36px] sm:min-h-0 px-3 sm:px-2.5 py-1 rounded-lg hover:text-slate-900 inline-flex items-center transition-colors cursor-pointer">30 ngày</button>
                 </div>
               </div>
               <div id="overview-chart-container" class="relative w-full pt-4 pb-1">
@@ -1157,19 +1162,19 @@
 
             <!-- Row 1: [ Hôm nay ]   [ < | Tháng 11, 2026 ▾ | > ] -->
             <div class="flex items-center justify-between lg:justify-start gap-2 min-w-0">
-              <button id="btn-period-today" class="h-8 lg:h-9 flex-shrink-0 px-3 xl:px-3.5 rounded-xl bg-slate-100/80 hover:bg-slate-100 text-xs font-medium text-slate-700 transition-colors cursor-pointer">
+              <button id="btn-period-today" class="h-9 flex-shrink-0 px-3 xl:px-3.5 rounded-xl bg-slate-100/80 hover:bg-slate-100 text-xs font-medium text-slate-700 transition-colors cursor-pointer">
                 Hôm nay
               </button>
 
               <!-- Unified Navigator -->
               <div class="inline-flex items-center bg-slate-100/80 rounded-xl p-0.5 flex-shrink-0">
-                <button id="btn-prev-period" class="w-7 h-7 lg:w-8 lg:h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white hover:shadow-2xs flex items-center justify-center transition-colors cursor-pointer" title="Tháng trước" aria-label="Tháng trước">
+                <button id="btn-prev-period" class="w-9 h-9 lg:w-8 lg:h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white hover:shadow-2xs flex items-center justify-center transition-colors cursor-pointer" title="Tháng trước" aria-label="Tháng trước">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                 </button>
 
                 <!-- Dropdown Lịch: Chọn Tháng / Năm -->
                 <div class="relative" id="calendar-month-picker-wrapper">
-                  <button id="btn-calendar-month-dropdown" type="button" class="h-7 lg:h-8 px-2.5 lg:px-3 rounded-lg hover:bg-white text-slate-900 font-semibold font-display tracking-tight text-xs sm:text-sm flex items-center justify-center gap-1.5 min-w-[7.25rem] lg:min-w-[8.75rem] whitespace-nowrap transition-colors cursor-pointer focus:outline-none" aria-expanded="false" title="Chọn tháng / năm">
+                  <button id="btn-calendar-month-dropdown" type="button" class="h-9 lg:h-8 px-2.5 lg:px-3 rounded-lg hover:bg-white text-slate-900 font-semibold font-display tracking-tight text-xs sm:text-sm flex items-center justify-center gap-1.5 min-w-[7.25rem] lg:min-w-[8.75rem] whitespace-nowrap transition-colors cursor-pointer focus:outline-none" aria-expanded="false" title="Chọn tháng / năm">
                     <span id="period-display-label">Tháng 11, 2026</span>
                     <svg id="calendar-dropdown-chevron" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                   </button>
@@ -1196,7 +1201,7 @@
                   </div>
                 </div>
 
-                <button id="btn-next-period" class="w-7 h-7 lg:w-8 lg:h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white hover:shadow-2xs flex items-center justify-center transition-colors cursor-pointer" title="Tháng sau" aria-label="Tháng sau">
+                <button id="btn-next-period" class="w-9 h-9 lg:w-8 lg:h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white hover:shadow-2xs flex items-center justify-center transition-colors cursor-pointer" title="Tháng sau" aria-label="Tháng sau">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 </button>
               </div>
@@ -1226,10 +1231,10 @@
               <div class="flex items-center gap-2 shrink-0">
                 <!-- View Switcher (Icon Only) -->
                 <div class="inline-flex items-center p-0.5 bg-slate-100/80 rounded-xl shrink-0">
-                  <button id="btn-cal-view-grid" type="button" onclick="BookingUI.setCalendarViewMode('grid')" class="w-8 h-7 rounded-lg bg-white text-slate-900 shadow-2xs transition-colors cursor-pointer flex items-center justify-center" title="Lưới tháng" aria-label="Xem dạng lưới tháng">
+                  <button id="btn-cal-view-grid" type="button" onclick="BookingUI.setCalendarViewMode('grid')" class="w-9 h-9 lg:w-8 lg:h-7 rounded-lg bg-white text-slate-900 shadow-2xs transition-colors cursor-pointer flex items-center justify-center" title="Lưới tháng" aria-label="Xem dạng lưới tháng">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
                   </button>
-                  <button id="btn-cal-view-list" type="button" onclick="BookingUI.setCalendarViewMode('list')" class="w-8 h-7 rounded-lg text-slate-500 hover:text-slate-900 transition-colors cursor-pointer flex items-center justify-center" title="Danh sách" aria-label="Xem dạng danh sách">
+                  <button id="btn-cal-view-list" type="button" onclick="BookingUI.setCalendarViewMode('list')" class="w-9 h-9 lg:w-8 lg:h-7 rounded-lg text-slate-500 hover:text-slate-900 transition-colors cursor-pointer flex items-center justify-center" title="Danh sách" aria-label="Xem dạng danh sách">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6h16M4 12h16M4 18h16"/></svg>
                   </button>
                 </div>
@@ -1539,7 +1544,7 @@
                     <div class="px-3 py-2.5 rounded-xl border border-slate-200 peer-checked:border-slate-900 peer-checked:bg-slate-50 hover:bg-slate-50 transition-colors flex items-center justify-between gap-2">
                       <div>
                         <p class="text-xs font-semibold text-slate-900">Người dùng (PM)</p>
-                        <p class="text-[10.5px] text-slate-500 font-display">3/13 quyền</p>
+                        <p id="user-detail-preset-req-count" class="text-[10.5px] text-slate-500 font-display">4/20 quyền</p>
                       </div>
                       <span class="w-2 h-2 rounded-full bg-slate-300 peer-checked:bg-slate-900"></span>
                     </div>
@@ -1551,7 +1556,7 @@
                     <div class="px-3 py-2.5 rounded-xl border border-slate-200 peer-checked:border-slate-900 peer-checked:bg-slate-50 hover:bg-slate-50 transition-colors flex items-center justify-between gap-2">
                       <div>
                         <p class="text-xs font-semibold text-slate-900">Người vận hành</p>
-                        <p class="text-[10.5px] text-slate-700 font-medium font-display">10/13 quyền</p>
+                        <p id="user-detail-preset-app-count" class="text-[10.5px] text-slate-700 font-medium font-display">12/20 quyền</p>
                       </div>
                       <span class="w-2 h-2 rounded-full bg-slate-300 peer-checked:bg-slate-900"></span>
                     </div>
@@ -1703,7 +1708,7 @@
                       <svg class="w-4 h-4 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
                       <span>Vai trò &amp; quyền hạn</span>
                     </h4>
-                    <span id="user-add-perm-count-badge" class="text-xs font-semibold text-slate-800 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200 font-display">3/13 quyền</span>
+                    <span id="user-add-perm-count-badge" class="text-xs font-semibold text-slate-800 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200 font-display">4/20 quyền</span>
                   </div>
                   <div class="flex items-center gap-2">
                     <button type="button" onclick="BookingUI.toggleAllAddPermCheckboxes(true)" class="text-[11px] font-semibold text-slate-900 hover:underline cursor-pointer">Chọn hết</button>
@@ -1720,7 +1725,7 @@
                     <div class="px-3 py-2.5 rounded-xl border border-slate-200 peer-checked:border-slate-900 peer-checked:bg-slate-50 hover:bg-slate-50 transition-colors flex items-center justify-between gap-2">
                       <div>
                         <p class="text-xs font-semibold text-slate-900">Người dùng (PM)</p>
-                        <p class="text-[10.5px] text-slate-500 font-display">3/13 quyền</p>
+                        <p id="user-add-preset-req-count" class="text-[10.5px] text-slate-500 font-display">4/20 quyền</p>
                       </div>
                       <span class="w-2 h-2 rounded-full bg-slate-300 peer-checked:bg-slate-900"></span>
                     </div>
@@ -1732,7 +1737,7 @@
                     <div class="px-3 py-2.5 rounded-xl border border-slate-200 peer-checked:border-slate-900 peer-checked:bg-slate-50 hover:bg-slate-50 transition-colors flex items-center justify-between gap-2">
                       <div>
                         <p class="text-xs font-semibold text-slate-900">Người vận hành</p>
-                        <p class="text-[10.5px] text-slate-700 font-medium font-display">10/13 quyền</p>
+                        <p id="user-add-preset-app-count" class="text-[10.5px] text-slate-700 font-medium font-display">12/20 quyền</p>
                       </div>
                       <span class="w-2 h-2 rounded-full bg-slate-300 peer-checked:bg-slate-900"></span>
                     </div>
@@ -1769,6 +1774,12 @@
 
         <!-- PANEL: Tạo QR Code thương hiệu (Vector SVG) -->
         <section id="panel-qr-studio" class="hidden"></section>
+
+        <!-- PANEL: Chữ ký Email (Cô lập CSS/Table) -->
+        <section id="panel-signature" class="hidden"></section>
+
+        <!-- PANEL: Ảnh Onboarding nhân sự mới (Cô lập CSS/Font/PDF) -->
+        <section id="panel-onboarding" class="hidden"></section>
 
         <!-- PANEL: Danh sách công ty & Setup QR -->
         <section id="panel-companies" class="hidden"></section>
@@ -2694,14 +2705,14 @@
               <div class="overflow-hidden">
                 <div class="bg-slate-200/45 rounded-xl p-1 space-y-0.5">
                   <div id="mobile-extensions-group" class="space-y-1 hidden">
-                    <button type="button" onclick="App.openSignaturePicker(); App.toggleMobileDrawer(false)" class="w-full min-h-[44px] text-left px-2 py-2 rounded-lg text-[12.5px] font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900 flex items-center gap-2 transition-colors cursor-pointer">
+                    <button id="mobile-tab-signature" data-tab="signature" onclick="BookingUI.switchTab('signature'); App.toggleMobileDrawer(false)" class="booking-nav-tab w-full min-h-[44px] text-left px-2 py-2 rounded-lg text-[12.5px] font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900 flex items-center gap-2 hidden transition-colors cursor-pointer">
                       <svg class="w-4 h-4 flex-shrink-0 opacity-75" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                       <span class="truncate">Chữ ký email</span>
                     </button>
-                    <a href="new-personnel/index.html" onclick="App.toggleMobileDrawer(false)" class="w-full min-h-[44px] text-left px-2 py-2 rounded-lg text-[12.5px] font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900 flex items-center gap-2 transition-colors cursor-pointer">
+                    <button id="mobile-tab-onboarding" data-tab="onboarding" onclick="BookingUI.switchTab('onboarding'); App.toggleMobileDrawer(false)" class="booking-nav-tab w-full min-h-[44px] text-left px-2 py-2 rounded-lg text-[12.5px] font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900 flex items-center gap-2 hidden transition-colors cursor-pointer">
                       <svg class="w-4 h-4 flex-shrink-0 opacity-75" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                       <span class="truncate">Ảnh onboarding</span>
-                    </a>
+                    </button>
                     <button id="mobile-tab-qr-studio" data-tab="qr-studio" onclick="BookingUI.switchTab('qr-studio'); App.toggleMobileDrawer(false)" class="booking-nav-tab w-full min-h-[44px] text-left px-2 py-2 rounded-lg text-[12.5px] font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900 flex items-center gap-2 hidden transition-colors cursor-pointer">
                       <svg class="w-4 h-4 flex-shrink-0 opacity-75" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2m4-3v6m-4 0h4"/></svg>
                       <span class="truncate">Tạo QR Code</span>
@@ -2798,18 +2809,20 @@
   <script src="assets/js/core/supabase.js?v=20261209.1755"></script>
   <script src="assets/js/core/toast.js?v=20261214.1025"></script>
   <script src="assets/js/core/pwa-notification.js?v=20261209.1755"></script>
-  <script src="assets/js/modules/booking/booking.data.js?v=20261215.0930"></script>
-  <script src="assets/js/modules/booking/booking.ui.js?v=20261215.1400"></script>
-  <script src="assets/js/modules/booking/booking.overview.ui.js?v=20261215.1400"></script>
-  <script src="assets/js/modules/booking/booking.users.ui.js?v=20261215.1400"></script>
+  <script src="assets/js/modules/booking/booking.data.js?v=20261226.1030"></script>
+  <script src="assets/js/modules/booking/booking.ui.js?v=20261226.1030"></script>
+  <script src="assets/js/modules/booking/booking.overview.ui.js?v=20261226.1030"></script>
+  <script src="assets/js/modules/booking/booking.users.ui.js?v=20261226.1030"></script>
   <script src="assets/js/modules/events/events.data.js?v=20261214.1430"></script>
-  <script src="assets/js/modules/events/events.ui.js?v=20261215.1128"></script>
+  <script src="assets/js/modules/events/events.ui.js?v=20261226.1035"></script>
   <script src="assets/js/modules/labels/labels.renderer.js?v=20261216.1005"></script>
   <script src="assets/js/modules/labels/labels.data.js?v=20261216.1005"></script>
-  <script src="assets/js/modules/labels/labels.ui.js?v=20261216.1005"></script>
+  <script src="assets/js/modules/labels/labels.ui.js?v=20261226.1035"></script>
   <script src="assets/js/modules/companies/companies.data.js?v=20261225.1020"></script>
-  <script src="assets/js/modules/companies/companies.ui.js?v=20261225.1020"></script>
-  <script src="assets/js/modules/qr/qr.ui.js?v=20261225.0930"></script>
+  <script src="assets/js/modules/companies/companies.ui.js?v=20261226.1030"></script>
+  <script src="assets/js/modules/qr/qr.ui.js?v=20261226.1030"></script>
+  <script src="assets/js/modules/onboarding/onboarding.ui.js?v=20261226.1030"></script>
+  <script src="assets/js/modules/signature/signature.ui.js?v=20261226.1030"></script>
   <script src="assets/js/core/app.js?v=20261209.1755"></script>
 </body>
 </html>

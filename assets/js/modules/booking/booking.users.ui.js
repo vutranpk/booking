@@ -30,7 +30,7 @@ if (typeof BookingUI !== 'undefined') {
     const isAll = this.userReferrerFilter === 'all';
 
     let html = `
-      <button type="button" onclick="BookingUI.setReferrerFilter('all')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${isAll ? 'bg-slate-900 text-white shadow-2xs' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}">
+      <button type="button" onclick="BookingUI.setReferrerFilter('all')" class="min-h-[38px] sm:min-h-0 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center ${isAll ? 'bg-slate-900 text-white shadow-2xs' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}">
         Tất cả (${BookingData.users.length})
       </button>
     `;
@@ -39,9 +39,9 @@ if (typeof BookingUI !== 'undefined') {
       const u = item.referrer;
       const isActive = this.userReferrerFilter.toLowerCase() === u.email.toLowerCase();
       html += `
-        <button type="button" onclick="BookingUI.setReferrerFilter('${u.email}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${isActive ? 'bg-amber-500 text-slate-950 shadow-2xs font-semibold' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}">
+        <button type="button" onclick="BookingUI.setReferrerFilter('${u.email}')" class="min-h-[38px] sm:min-h-0 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${isActive ? 'bg-slate-900 text-white shadow-2xs' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}">
           <span>${BookingData.cleanUserName(u.full_name)}</span>
-          <span class="px-1.5 py-0.2 rounded-full text-[9px] font-mono ${isActive ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-600 font-bold'}">${item.count}</span>
+          <span class="px-1.5 py-0.2 rounded-full text-[9px] font-mono ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600 font-bold'}">${item.count}</span>
         </button>
       `;
     });
@@ -438,6 +438,7 @@ if (typeof BookingUI !== 'undefined') {
     });
 
     // Render granular checkboxes
+    this.syncRolePresetCountLabels();
     this.renderDetailPermCheckboxes(selectedPerms);
     this.updateDetailPermCountBadge();
 
@@ -507,11 +508,26 @@ if (typeof BookingUI !== 'undefined') {
     this.renderAddReferrerOptions('');
 
     // Default to requester role
+    this.syncRolePresetCountLabels();
     const reqRadio = document.querySelector('input[name="user-add-role-radio"][value="requester"]');
     if (reqRadio) reqRadio.checked = true;
     this.onAddRolePresetChange('requester');
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  },
+
+  syncRolePresetCountLabels() {
+    const total = (BookingData.ALL_PERMISSIONS || []).length;
+    const reqCount = (BookingData.ROLE_PERMISSIONS?.requester || []).length;
+    const appCount = (BookingData.ROLE_PERMISSIONS?.approver || []).length;
+    ['user-detail-preset-req-count', 'user-add-preset-req-count'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = `${reqCount}/${total} quyền`;
+    });
+    ['user-detail-preset-app-count', 'user-add-preset-app-count'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = `${appCount}/${total} quyền`;
+    });
   },
 
   previewAddAvatar(url, fallbackName = 'U') {

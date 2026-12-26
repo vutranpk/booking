@@ -12,6 +12,7 @@ const QrStudioUI = {
   _dataUrlCache: {},
 
   viewMode: 'create', // 'create' | 'config'
+  mobilePane: 'form', // 'form' | 'preview' (used on < 1024px)
 
   state: {
     selectedCompanyId: 'ps-corp',
@@ -378,16 +379,26 @@ const QrStudioUI = {
 
     const headerActions = document.getElementById('page-header-actions');
     if (headerActions && window.BookingUI && BookingUI.activeTab === 'qr-studio') {
-      const isAdmin = window.BookingData && (BookingData.isSuperAdmin() || BookingData.currentUser?.role === 'admin');
-      if (this.viewMode === 'config') {
+      const canManageCompanies = window.BookingData && (
+        BookingData.isSuperAdmin() ||
+        (BookingData.currentUser?.role || '').toLowerCase() === 'admin' ||
+        BookingData.hasPermission('manage_companies')
+      );
+      if (this.viewMode === 'config' || !canManageCompanies) {
         headerActions.innerHTML = '';
       } else {
         headerActions.innerHTML = `
-          <button type="button" onclick="${isAdmin ? "BookingUI.switchTab('companies')" : "QrStudioUI.setViewMode('config')"}" class="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+          <button type="button" onclick="BookingUI.switchTab('companies')" class="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors">
             <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            <span>${isAdmin ? 'Quản lý công ty' : 'Cấu hình công ty'}</span>
+            <span>Quản lý công ty</span>
           </button>
         `;
+      }
+      const strip = document.getElementById('mobile-page-heading-strip');
+      if (strip) {
+        const hasActions = Boolean(headerActions.innerHTML.trim());
+        strip.classList.toggle('hidden', !hasActions);
+        strip.classList.toggle('flex', hasActions);
       }
     }
 
@@ -395,6 +406,36 @@ const QrStudioUI = {
       await this._renderConfigView(panel);
     } else {
       await this._renderCreateView(panel);
+    }
+  },
+
+  setMobilePane(pane) {
+    this.mobilePane = pane === 'preview' ? 'preview' : 'form';
+    const isPreview = this.mobilePane === 'preview';
+    const left = document.getElementById('qr-create-left-pane');
+    const right = document.getElementById('qr-create-right-pane');
+    const btnForm = document.getElementById('qr-mob-tab-form');
+    const btnPrev = document.getElementById('qr-mob-tab-preview');
+    const activeCls = 'min-h-[38px] px-3 rounded-lg text-xs transition-colors cursor-pointer bg-white text-slate-900 font-semibold shadow-2xs';
+    const idleCls = 'min-h-[38px] px-3 rounded-lg text-xs transition-colors cursor-pointer text-slate-600 hover:text-slate-900 font-medium';
+    if (left) {
+      left.classList.toggle('hidden', isPreview);
+      left.classList.toggle('lg:block', isPreview);
+    }
+    if (right) {
+      right.classList.toggle('hidden', !isPreview);
+      right.classList.toggle('flex', isPreview);
+    }
+    if (btnForm) {
+      btnForm.className = !isPreview ? activeCls : idleCls;
+      btnForm.setAttribute('aria-selected', !isPreview ? 'true' : 'false');
+    }
+    if (btnPrev) {
+      btnPrev.className = isPreview ? activeCls : idleCls;
+      btnPrev.setAttribute('aria-selected', isPreview ? 'true' : 'false');
+    }
+    if (isPreview) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   },
 
@@ -406,21 +447,32 @@ const QrStudioUI = {
     }
 
     const s = this.state;
+    const isPreview = this.mobilePane === 'preview';
     panel.innerHTML = `
-      <div class="-mx-4 sm:-mx-6 border-t border-slate-100 grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
+      <div class="-mx-4 sm:-mx-6 border-t border-slate-100">
+        <!-- Mobile Segmented Switcher (< 1024px) -->
+        <div class="lg:hidden px-4 py-2.5 bg-slate-50/80 border-b border-slate-100">
+          <div role="tablist" aria-label="Chế độ nhập liệu và xem mã QR" class="p-1 rounded-xl bg-slate-200/70 grid grid-cols-2 gap-1">
+            <button type="button" role="tab" id="qr-mob-tab-form" aria-selected="${!isPreview}" onclick="QrStudioUI.setMobilePane('form')"
+              class="min-h-[38px] px-3 rounded-lg text-xs transition-colors cursor-pointer ${!isPreview ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'}">
+              1. Nhập nội dung
+            </button>
+            <button type="button" role="tab" id="qr-mob-tab-preview" aria-selected="${isPreview}" onclick="QrStudioUI.setMobilePane('preview')"
+              class="min-h-[38px] px-3 rounded-lg text-xs transition-colors cursor-pointer ${isPreview ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'}">
+              2. Xem mã QR &amp; Tải file
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 lg:divide-x divide-slate-100">
         <!-- Left: Pick Company & Enter Content -->
-        <div class="lg:col-span-7 divide-y divide-slate-100">
+        <div id="qr-create-left-pane" class="${isPreview ? 'hidden lg:block ' : ''}lg:col-span-7 divide-y divide-slate-100">
 
           <!-- 1. Chọn công ty -->
           <div class="px-5 py-4 sm:p-6 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <h3 class="text-xs font-semibold text-slate-900">1. Chọn công ty / thương hiệu</h3>
-                <p class="text-[11px] text-slate-500 mt-0.5">Kiểu chấm, màu sắc và logo được áp tự động theo chuẩn từng công ty.</p>
-              </div>
-              <button type="button" onclick="QrStudioUI.setViewMode('config')" class="lg:hidden h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-medium shrink-0 cursor-pointer">
-                Cấu hình
-              </button>
+            <div>
+              <h3 class="text-xs font-semibold text-slate-900">1. Chọn công ty / thương hiệu</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Kiểu chấm, màu sắc và logo được áp tự động theo chuẩn từng công ty.</p>
             </div>
 
             <div class="relative" id="qr-company-dropdown-wrap">
@@ -471,7 +523,7 @@ const QrStudioUI = {
                   { id: 'bank', label: 'Ngân hàng' }
                 ].map(t => `
                   <button type="button" onclick="QrStudioUI.setContentType('${t.id}')"
-                    class="px-2.5 py-1.5 rounded-lg text-[11.5px] transition-colors cursor-pointer ${s.contentType === t.id ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'}">
+                    class="min-h-[38px] sm:min-h-0 px-3 sm:px-2.5 py-1.5 rounded-lg text-[11.5px] inline-flex items-center transition-colors cursor-pointer ${s.contentType === t.id ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'}">
                     ${t.label}
                   </button>
                 `).join('')}
@@ -498,7 +550,7 @@ const QrStudioUI = {
                 <div class="flex items-center justify-between gap-2">
                   <span class="block text-xs font-semibold text-slate-900">3. Logo ở tâm mã QR</span>
                   ${hasOverride ? `
-                    <button type="button" onclick="QrStudioUI.resetCreateLogoOverrides()" class="text-[11px] font-medium text-slate-500 hover:text-slate-900 underline underline-offset-2 cursor-pointer">
+                    <button type="button" onclick="QrStudioUI.resetCreateLogoOverrides()" class="min-h-[36px] sm:min-h-0 px-1 inline-flex items-center text-[11px] font-medium text-slate-500 hover:text-slate-900 underline underline-offset-2 cursor-pointer">
                       Khôi phục chuẩn Cty
                     </button>
                   ` : ''}
@@ -546,10 +598,17 @@ const QrStudioUI = {
             })()}
           </div>
 
+          <div class="lg:hidden px-5 py-4 bg-slate-50/50">
+            <button type="button" onclick="QrStudioUI.setMobilePane('preview')" class="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs font-semibold shadow-2xs inline-flex items-center justify-center gap-2 cursor-pointer transition-colors">
+              <span>Xem mã QR &amp; Tải file</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </button>
+          </div>
+
         </div>
 
         <!-- Right: White-Background Live Preview & Export -->
-        <div class="lg:col-span-5 bg-slate-50/60 px-5 py-5 sm:p-6 flex flex-col items-center justify-start gap-4">
+        <div id="qr-create-right-pane" class="${isPreview ? 'flex ' : 'hidden '}lg:flex lg:col-span-5 bg-slate-50/60 px-5 py-5 sm:p-6 flex-col items-center justify-start gap-4">
           <div class="w-full max-w-[320px] flex items-center justify-between gap-2">
             <span class="text-xs font-semibold text-slate-800 truncate">${this._esc(activeCompany?.name || 'Phúc Sinh')}</span>
             <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2.5 py-0.5 rounded-full shrink-0">
@@ -574,6 +633,7 @@ const QrStudioUI = {
               <span>Tải PNG (2048px)</span>
             </button>
           </div>
+        </div>
         </div>
       </div>
     `;
@@ -745,6 +805,7 @@ const QrStudioUI = {
               Thay đổi màu sắc, kiểu chấm, góc định vị hoặc logo ở bên trái để xem ngay kết quả QR thực tế trên nền trắng.
             </p>
           </div>
+        </div>
         </div>
       </div>
     `;

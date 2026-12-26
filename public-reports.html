@@ -26,11 +26,12 @@
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto+Condensed:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,700&display=swap" rel="stylesheet">
-  <script src="assets/js/core/design-system.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Roboto+Condensed:wght@500;700&display=swap" rel="stylesheet">
+  <script src="assets/js/core/design-system.js?v=20261226.1015"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { font-family: 'Inter', system-ui, sans-serif; }
+    .font-display { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; }
     .safe-bottom { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
     dialog::backdrop { background: rgb(15 23 42 / .52); backdrop-filter: blur(3px); }
   </style>
@@ -44,14 +45,14 @@
         </a>
         <span class="hidden sm:inline-block h-4 w-px bg-slate-200"></span>
         <div class="hidden sm:flex items-center gap-1.5 text-xs font-medium text-slate-600">
-          <span class="w-2 h-2 rounded-full bg-accent-500"></span>
-          <span class="font-condensed font-bold uppercase tracking-wider text-brand-700">K-Workspace</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span class="font-semibold text-slate-900">K-Workspace</span>
           <span class="text-slate-300">•</span>
-          <span>Cổng tra cứu lịch trực</span>
+          <span class="text-slate-500">Cổng tra cứu lịch trực</span>
         </div>
       </div>
       <div id="public-header-auth-area" class="shrink-0 flex items-center gap-2.5">
-        <a id="public-header-auth-btn" href="login.html" class="shrink-0 h-9 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 px-3.5 text-xs font-bold font-condensed uppercase tracking-wider text-white transition shadow-xs">
+        <a id="public-header-auth-btn" href="login.html" class="shrink-0 h-9 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 px-3.5 text-xs font-medium text-white transition-colors shadow-2xs">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14"/></svg>
           <span>Đăng nhập</span>
         </a>
@@ -64,47 +65,47 @@
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
       <div>
         <div class="flex items-center gap-1.5 mb-0.5">
-          <span class="w-2 h-2 rounded-full bg-accent-500"></span>
-          <span class="font-condensed text-[11px] font-bold uppercase tracking-widest text-accent-700">Chế Độ Tra Cứu Công Khai</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span class="text-[11px] font-medium text-emerald-700">Chế độ tra cứu công khai</span>
         </div>
-        <h1 class="font-condensed text-2xl sm:text-3xl font-black uppercase text-slate-900 tracking-tight">Lịch Trực & Báo Cáo Kỹ Sư</h1>
+        <h1 class="font-display text-lg lg:text-[22px] font-semibold text-slate-900 tracking-tight leading-snug">Lịch trực &amp; Báo cáo kỹ sư</h1>
       </div>
       <p id="report-message" role="status" aria-live="polite" class="text-xs text-slate-500">Đang đồng bộ dữ liệu thời gian thực…</p>
     </div>
 
     <!-- Unified 4-Metric Architectural Strip -->
-    <section aria-label="Báo cáo tổng quan tháng" class="grid grid-cols-2 lg:grid-cols-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs divide-y lg:divide-y-0 divide-x divide-slate-200/70 overflow-hidden">
-      <article class="p-3.5 sm:p-4">
-        <p class="font-condensed text-[11px] font-bold uppercase tracking-wider text-slate-500">Kỹ sư trực chiến</p>
-        <p id="summary-engineers" class="font-condensed mt-1 text-2xl font-black text-slate-900 sm:text-3xl leading-none">—</p>
+    <section aria-label="Báo cáo tổng quan tháng" class="grid grid-cols-2 lg:grid-cols-4 bg-white rounded-2xl border border-slate-200/75 shadow-2xs divide-y lg:divide-y-0 divide-x divide-slate-100 overflow-hidden">
+      <article class="p-4 sm:p-5">
+        <p class="text-[11px] font-medium text-slate-500">Kỹ sư trực chiến</p>
+        <p id="summary-engineers" class="font-display mt-1.5 text-[26px] sm:text-[32px] font-semibold tabular-nums text-slate-900 leading-none">—</p>
       </article>
-      <article class="p-3.5 sm:p-4">
-        <p class="font-condensed text-[11px] font-bold uppercase tracking-wider text-slate-500">Tổng số task trong tháng</p>
-        <p id="summary-shifts" class="font-condensed mt-1 text-2xl font-black text-brand-700 sm:text-3xl leading-none">—</p>
+      <article class="p-4 sm:p-5">
+        <p class="text-[11px] font-medium text-slate-500">Tổng số task trong tháng</p>
+        <p id="summary-shifts" class="font-display mt-1.5 text-[26px] sm:text-[32px] font-semibold tabular-nums text-slate-900 leading-none">—</p>
       </article>
-      <article class="p-3.5 sm:p-4">
-        <p class="font-condensed text-[11px] font-bold uppercase tracking-wider text-accent-700">Task đã duyệt</p>
-        <p id="summary-approved" class="font-condensed mt-1 text-2xl font-black text-accent-600 sm:text-3xl leading-none">—</p>
+      <article class="p-4 sm:p-5">
+        <p class="text-[11px] font-medium text-slate-500">Task đã duyệt</p>
+        <p id="summary-approved" class="font-display mt-1.5 text-[26px] sm:text-[32px] font-semibold tabular-nums text-emerald-700 leading-none">—</p>
       </article>
-      <article class="p-3.5 sm:p-4">
-        <p class="font-condensed text-[11px] font-bold uppercase tracking-wider text-amber-700">Đang chờ duyệt</p>
-        <p id="summary-pending" class="font-condensed mt-1 text-2xl font-black text-amber-600 sm:text-3xl leading-none">—</p>
+      <article class="p-4 sm:p-5">
+        <p class="text-[11px] font-medium text-slate-500">Đang chờ duyệt</p>
+        <p id="summary-pending" class="font-display mt-1.5 text-[26px] sm:text-[32px] font-semibold tabular-nums text-amber-600 leading-none">—</p>
       </article>
     </section>
 
     <!-- Main Calendar & Agenda Workspace -->
-    <section class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-      <!-- Toolbar 1: [ Hôm nay ] [ < | THÁNG 11, 2026 | > ] & View Switcher -->
+    <section class="overflow-hidden rounded-2xl border border-slate-200/75 bg-white shadow-2xs">
+      <!-- Toolbar 1: [ Hôm nay ] [ < | Tháng 11, 2026 | > ] & View Switcher -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-100 px-3.5 py-3 sm:px-5">
         <div class="flex items-center justify-between sm:justify-start gap-2">
-          <button id="month-today" type="button" class="h-9 rounded-xl border border-slate-200/90 bg-white px-3.5 text-xs font-bold font-condensed uppercase tracking-wider text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer">Hôm nay</button>
+          <button id="month-today" type="button" class="h-9 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 px-3.5 text-xs font-medium text-slate-700 hover:text-slate-900 transition-colors cursor-pointer">Hôm nay</button>
 
           <!-- Centered Month/Year between Left & Right Arrows -->
-          <div class="inline-flex items-center bg-slate-50/90 border border-slate-200/90 rounded-xl p-0.5">
+          <div class="inline-flex items-center bg-slate-100/80 rounded-xl p-0.5">
             <button id="month-previous" type="button" aria-label="Tháng trước" class="w-8 h-8 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white hover:shadow-2xs flex items-center justify-center transition-all cursor-pointer" title="Tháng trước">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             </button>
-            <span id="month-label" class="font-condensed h-8 min-w-[8.75rem] sm:min-w-[9.75rem] px-3 flex items-center justify-center text-center text-sm sm:text-base font-black uppercase tracking-wide text-slate-900 select-none">—</span>
+            <span id="month-label" class="font-display h-8 min-w-[8.75rem] sm:min-w-[9.75rem] px-3 flex items-center justify-center text-center text-xs sm:text-sm font-semibold text-slate-900 select-none">—</span>
             <button id="month-next" type="button" aria-label="Tháng sau" class="w-8 h-8 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white hover:shadow-2xs flex items-center justify-center transition-all cursor-pointer" title="Tháng sau">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
             </button>
@@ -112,18 +113,18 @@
         </div>
 
         <div class="flex items-center justify-between sm:justify-end gap-3">
-          <div class="flex items-center gap-2.5 sm:gap-3 text-[11px] font-semibold text-slate-600 flex-wrap">
-            <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-blue-600"></span>Hoàn thành</span>
-            <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-accent-600"></span>Đã duyệt</span>
-            <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-orange-500"></span>Chờ duyệt</span>
+          <div class="flex items-center gap-2.5 sm:gap-3 text-[11px] font-medium text-slate-600 flex-wrap">
+            <span class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Hoàn thành</span>
+            <span class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Đã duyệt</span>
+            <span class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Chờ duyệt</span>
           </div>
 
-          <div class="inline-flex items-center p-0.5 bg-slate-100 rounded-xl border border-slate-200/70">
-            <button id="btn-pub-view-grid" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold font-condensed uppercase tracking-wider bg-white text-slate-900 shadow-2xs transition-all cursor-pointer flex items-center gap-1">
+          <div class="inline-flex items-center p-1 bg-slate-100 rounded-xl gap-0.5">
+            <button id="btn-pub-view-grid" type="button" class="h-8 px-2.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition-colors cursor-pointer flex items-center gap-1.5">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
               <span>Lưới tháng</span>
             </button>
-            <button id="btn-pub-view-list" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold font-condensed uppercase tracking-wider text-slate-500 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1">
+            <button id="btn-pub-view-list" type="button" class="h-8 px-2.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer flex items-center gap-1.5">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
               <span>Danh sách</span>
             </button>
@@ -133,7 +134,7 @@
 
       <!-- Toolbar 2: Horizontal Engineer Filter Chips -->
       <div class="flex items-center gap-2 overflow-x-auto border-b border-slate-100 bg-slate-50/50 px-3.5 py-2 sm:px-5">
-        <span class="hidden sm:inline shrink-0 font-condensed text-[11px] font-bold uppercase tracking-wider text-slate-400">Lọc kỹ sư:</span>
+        <span class="hidden sm:inline shrink-0 text-[11px] font-medium text-slate-500">Lọc kỹ sư:</span>
         <div id="engineer-filters" class="flex min-w-0 items-center gap-2.5 lg:gap-2 py-1 px-0.5">
           <div class="w-10 h-10 lg:w-20 lg:h-9 rounded-full k-skeleton-shimmer shrink-0"></div>
           <div class="w-10 h-10 lg:w-24 lg:h-9 rounded-full k-skeleton-shimmer shrink-0"></div>
@@ -144,14 +145,14 @@
 
       <!-- Month Matrix Container -->
       <div id="public-calendar-matrix-wrap">
-        <div class="grid grid-cols-7 border-b border-slate-200/80 bg-slate-50/40 text-center font-condensed text-[11px] font-bold uppercase tracking-wider text-slate-500 py-2 select-none">
-          <div><span class="sm:hidden">T2</span><span class="hidden sm:inline">THỨ 2</span></div>
-          <div><span class="sm:hidden">T3</span><span class="hidden sm:inline">THỨ 3</span></div>
-          <div><span class="sm:hidden">T4</span><span class="hidden sm:inline">THỨ 4</span></div>
-          <div><span class="sm:hidden">T5</span><span class="hidden sm:inline">THỨ 5</span></div>
-          <div><span class="sm:hidden">T6</span><span class="hidden sm:inline">THỨ 6</span></div>
-          <div><span class="sm:hidden">T7</span><span class="hidden sm:inline">THỨ 7</span></div>
-          <div class="text-burgundy-800 font-bold"><span class="sm:hidden">CN</span><span class="hidden sm:inline">CHỦ NHẬT</span></div>
+        <div class="grid grid-cols-7 border-b border-slate-100 bg-slate-50/70 text-center text-[11px] font-medium text-slate-500 py-2.5 select-none">
+          <div><span class="sm:hidden">T2</span><span class="hidden sm:inline">Thứ 2</span></div>
+          <div><span class="sm:hidden">T3</span><span class="hidden sm:inline">Thứ 3</span></div>
+          <div><span class="sm:hidden">T4</span><span class="hidden sm:inline">Thứ 4</span></div>
+          <div><span class="sm:hidden">T5</span><span class="hidden sm:inline">Thứ 5</span></div>
+          <div><span class="sm:hidden">T6</span><span class="hidden sm:inline">Thứ 6</span></div>
+          <div><span class="sm:hidden">T7</span><span class="hidden sm:inline">Thứ 7</span></div>
+          <div class="text-rose-600 font-semibold"><span class="sm:hidden">CN</span><span class="hidden sm:inline">Chủ Nhật</span></div>
         </div>
         <div id="calendar-grid" class="grid grid-cols-7 border-l border-t border-slate-100 divide-x divide-y divide-slate-100 bg-white">
           <div class="min-h-[72px] sm:min-h-[88px] p-1.5 sm:p-2 bg-white flex flex-col justify-between select-none"><div class="w-6 h-4 rounded k-skeleton-shimmer"></div><div class="w-5/6 h-3.5 rounded-full k-skeleton-shimmer mt-2"></div></div>
@@ -175,14 +176,14 @@
       <div id="public-agenda-container" class="border-t border-slate-200/80 bg-white"></div>
     </section>
 
-    <p class="text-center text-[11px] text-slate-400">Trang tra cứu lịch làm việc và báo cáo task. Để tạo yêu cầu hoặc phê duyệt, vui lòng <a href="login.html" class="font-semibold text-brand-600 hover:underline">đăng nhập hệ thống</a>.</p>
+    <p class="text-center text-[11px] text-slate-400">Trang tra cứu lịch làm việc và báo cáo task. Để tạo yêu cầu hoặc phê duyệt, vui lòng <a href="login.html" class="font-semibold text-slate-900 hover:underline">đăng nhập hệ thống</a>.</p>
   </main>
 
   <dialog id="schedule-detail-dialog" class="m-auto w-[calc(100%-1.5rem)] max-w-xl rounded-2xl border border-slate-200/80 bg-white p-0 shadow-2xl">
     <div class="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5 bg-slate-50/60">
       <div class="min-w-0">
-        <span class="font-condensed text-[10px] font-bold uppercase tracking-widest text-brand-600">Thông tin task</span>
-        <h2 id="detail-title" class="font-condensed break-words text-lg font-bold uppercase text-slate-900 leading-snug">Chi tiết task</h2>
+        <span class="text-[11px] font-medium text-slate-500">Thông tin task</span>
+        <h2 id="detail-title" class="font-display break-words text-base font-semibold text-slate-900 leading-snug">Chi tiết task</h2>
         <p id="detail-subtitle" class="mt-0.5 text-xs text-slate-500"></p>
       </div>
       <button id="detail-close" type="button" aria-label="Đóng" class="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-lg text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 cursor-pointer">×</button>

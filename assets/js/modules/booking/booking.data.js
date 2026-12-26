@@ -18,23 +18,27 @@ const BookingData = {
     { key: 'manage_permissions', label: 'Phân quyền chi tiết', group: 'Quản Trị Người Dùng', desc: 'Tùy biến checkbox ma trận quyền' },
     { key: 'debug_role_switcher', label: 'Debug phân quyền vai trò', group: 'Quản Trị Người Dùng', desc: 'Bật bong bóng chuyển đổi nhanh các vai trò để kiểm thử phân quyền giao diện' },
     { key: 'access_events', label: 'Truy cập Sự kiện & Gọi mời', group: 'Sự kiện & Khách mời', desc: 'Xem danh sách sự kiện, gọi điện mời khách và xem thống kê' },
-    { key: 'access_warehouse_labels', label: 'Quản lý In Tem Kho', group: 'Tiện ích & Cài đặt', desc: 'Tạo mẫu tem 100×150mm, khóa/mở và gửi link in cho Kho' }
+    { key: 'access_signature_qr', label: 'Sử dụng Chữ ký Email & Tạo QR Code', group: 'Tiện ích & Cài đặt', desc: 'Tạo chữ ký email chuẩn thương hiệu và xuất mã QR vector SVG / PNG' },
+    { key: 'access_onboarding', label: 'Thiết kế Ảnh Onboarding (A4)', group: 'Tiện ích & Cài đặt', desc: 'Tạo poster A4 chào đón nhân sự mới chuẩn nhận diện và xuất JPG / PDF' },
+    { key: 'access_warehouse_labels', label: 'Quản lý In Tem Kho', group: 'Tiện ích & Cài đặt', desc: 'Tạo mẫu tem 100×150mm, khóa/mở và gửi link in cho Kho' },
+    { key: 'manage_companies', label: 'Quản lý Danh sách & Nhận diện Công ty', group: 'Tiện ích & Cài đặt', desc: 'Thêm, sửa, xóa pháp nhân, logo thương hiệu và mẫu cấu hình QR Code' }
   ],
 
   // 3-Tier Default Role Permissions Presets + Technician
   ROLE_PERMISSIONS: {
     technician: ['view_schedule', 'create_booking', 'self_checkin', 'cancel_own_booking', 'edit_booking'],
-    requester: ['view_schedule', 'create_booking', 'cancel_own_booking'],
+    requester: ['view_schedule', 'create_booking', 'cancel_own_booking', 'access_signature_qr'],
     approver: [
       'view_schedule', 'drag_reschedule', 'create_booking', 'self_checkin', 'cancel_own_booking',
       'edit_booking', 'view_approval_queue', 'approve_booking', 'reject_booking',
-      'view_technicians', 'manage_technicians'
+      'view_technicians', 'manage_technicians', 'access_signature_qr'
     ],
     admin: [
       'view_schedule', 'drag_reschedule', 'create_booking', 'self_checkin', 'cancel_own_booking',
       'edit_booking', 'view_approval_queue', 'approve_booking', 'reject_booking',
       'view_technicians', 'manage_technicians', 'view_users', 'manage_users', 'manage_permissions',
-      'debug_role_switcher', 'access_events', 'access_warehouse_labels'
+      'debug_role_switcher', 'access_events', 'access_signature_qr', 'access_onboarding',
+      'access_warehouse_labels', 'manage_companies'
     ]
   },
 
@@ -74,9 +78,10 @@ const BookingData = {
   isSuperAdmin() {
     if (!this.currentUser) return false;
     if (this.currentUser.test_mode) {
-      return this.currentUser.role === 'admin';
+      return this.currentUser.role === 'admin' || this.currentUser.role === 'superadmin';
     }
-    return this.currentUser.auth_role === 'admin' || this.currentUser.role === 'admin';
+    return this.currentUser.auth_role === 'admin' || this.currentUser.role === 'admin' ||
+      this.currentUser.auth_role === 'superadmin' || this.currentUser.role === 'superadmin';
   },
 
   // Only users who have been granted debug_role_switcher capability can open the role switcher preview.

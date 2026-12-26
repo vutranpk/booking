@@ -1170,6 +1170,224 @@
         });
         updateSignature();
     </script>
+
+
+
+<!-- ps-sig-embed-bridge-start -->
+<style>
+  @font-face { font-family: 'Barlow'; font-style: normal; font-weight: 400; src: url('../new-personnel/fonts/barlow-400.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-style: italic; font-weight: 400; src: url('../new-personnel/fonts/barlow-400-italic.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-style: normal; font-weight: 500; src: url('../new-personnel/fonts/barlow-500.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-style: normal; font-weight: 600; src: url('../new-personnel/fonts/barlow-600.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-style: normal; font-weight: 700; src: url('../new-personnel/fonts/barlow-700.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-style: normal; font-weight: 800; src: url('../new-personnel/fonts/barlow-700.woff2') format('woff2'); }
+</style>
+<script src="../new-personnel/vendor/html-to-image.js?v=3.13"></script>
+<script>
+(function () {
+  if (window.self === window.top && new URLSearchParams(location.search).get('embed') !== '1') return;
+
+  // Remove external Google Fonts stylesheets so html-to-image reads local same-origin @font-face cleanly without CORS fallback
+  Array.from(document.querySelectorAll('link[href*="fonts.googleapis.com"]')).forEach(function (lnk) {
+    lnk.parentNode.removeChild(lnk);
+  });
+
+  function initSigEmbed() {
+    var capture = document.getElementById('signatureCapture');
+    if (!capture) return;
+
+    var topbar = document.querySelector('.ps-global-topbar');
+    if (topbar) topbar.style.display = 'none';
+    var container = document.querySelector('.container');
+    if (container) container.style.display = 'none';
+
+    document.documentElement.style.background = 'transparent';
+    document.body.style.margin = '0';
+    document.body.style.padding = '0';
+    document.body.style.background = 'transparent';
+    document.body.style.overflow = 'hidden';
+
+    var stage = document.createElement('div');
+    stage.id = 'ps-sig-embed-stage';
+    stage.style.cssText = 'width:100%;padding:2px 0;box-sizing:border-box;';
+
+    var viewport = document.createElement('div');
+    viewport.id = 'ps-sig-embed-viewport';
+    viewport.style.cssText = 'margin:0 auto;overflow:hidden;background:#ffffff;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 4px 16px -6px rgba(15,23,42,0.08);';
+
+    var scaler = document.createElement('div');
+    scaler.id = 'ps-sig-embed-scaler';
+    scaler.style.cssText = 'width:700px;transform-origin:0 0;background:#ffffff;padding:18px 20px;box-sizing:content-box;';
+
+    capture.style.width = '700px';
+    scaler.appendChild(capture);
+    viewport.appendChild(scaler);
+    stage.appendChild(viewport);
+    document.body.appendChild(stage);
+
+    var currentScale = 1;
+    function fitScale() {
+      var avail = stage.clientWidth - 2;
+      if (avail <= 0) return;
+      var totalW = 740;
+      currentScale = Math.min(1, avail / totalW);
+      scaler.style.transform = 'scale(' + currentScale + ')';
+      var natH = scaler.offsetHeight || 360;
+      var scaledW = Math.round(totalW * currentScale);
+      var scaledH = Math.round(natH * currentScale);
+      viewport.style.width = scaledW + 'px';
+      viewport.style.height = scaledH + 'px';
+      if (window.frameElement) {
+        window.frameElement.style.height = (scaledH + 8) + 'px';
+      }
+    }
+
+    window.addEventListener('resize', fitScale);
+    if (window.ResizeObserver) {
+      new ResizeObserver(fitScale).observe(stage);
+      new ResizeObserver(fitScale).observe(capture);
+    }
+    Array.from(capture.querySelectorAll('img')).forEach(function (img) {
+      if (!img.complete) img.addEventListener('load', fitScale);
+    });
+
+    var inpEmail = document.getElementById('inputEmail');
+    var inpPhone = document.getElementById('inputPhone');
+    var inpLine = document.getElementById('inputCompanyLine');
+
+    var meta = {
+      hasLine: Boolean(inpLine),
+      emailPlaceholder: (inpEmail && (inpEmail.getAttribute('placeholder') || inpEmail.value)) || 'email@phucsinh.com',
+      phonePlaceholder: (inpPhone && (inpPhone.getAttribute('placeholder') || inpPhone.value)) || '(+84) 909 111 222',
+      defaultLine: (inpLine && (inpLine.value || inpLine.getAttribute('placeholder'))) || '771'
+    };
+
+    var cachedFontCss = null;
+
+    window.SigEmbed = {
+      ready: true,
+      getMeta: function () { return meta; },
+      fitScale: fitScale,
+      sync: function (st) {
+        if (!st) return;
+        var elName = document.getElementById('inputName');
+        if (elName) elName.value = st.name || '';
+
+        var chkJob = document.getElementById('checkHasJobTitle');
+        var elJob = document.getElementById('inputJobTitle');
+        if (chkJob) chkJob.checked = Boolean(st.hasJob);
+        if (elJob) { elJob.disabled = !st.hasJob; elJob.value = st.job || ''; }
+
+        var chkPhone = document.getElementById('checkHasPhone');
+        var elPhone = document.getElementById('inputPhone');
+        if (chkPhone) chkPhone.checked = Boolean(st.hasPhone);
+        if (elPhone) { elPhone.disabled = !st.hasPhone; elPhone.value = st.phone || ''; }
+
+        var chkLine = document.getElementById('checkHasCompanyLine');
+        var elLine = document.getElementById('inputCompanyLine');
+        if (chkLine) chkLine.checked = Boolean(st.hasLine);
+        if (elLine) { elLine.disabled = !st.hasLine; elLine.value = st.line || ''; }
+
+        var elMail = document.getElementById('inputEmail');
+        if (elMail) elMail.value = st.email || '';
+
+        var scaleVal = String(st.scale || 2);
+        var radios = document.getElementsByName('resScale');
+        for (var i = 0; i < radios.length; i++) {
+          radios[i].checked = (radios[i].value === scaleVal);
+        }
+
+        if (typeof updateSignature === 'function') updateSignature();
+        fitScale();
+      },
+      exportPng: async function (mode) {
+        if (typeof updateSignature === 'function') updateSignature();
+        var prevTransform = scaler.style.transform;
+        scaler.style.transform = 'none';
+        try {
+          if (document.fonts && document.fonts.ready) await document.fonts.ready;
+          var blob = null;
+          var pxRatio = typeof getSelectedScale === 'function' ? getSelectedScale() : 2;
+          if (window.htmlToImage && typeof window.htmlToImage.toBlob === 'function') {
+            if (!cachedFontCss && window.htmlToImage.getFontEmbedCSS) {
+              try { cachedFontCss = await window.htmlToImage.getFontEmbedCSS(capture); } catch (_) {}
+            }
+            var mainTbl = capture.querySelector('table');
+            var w = (mainTbl && mainTbl.offsetWidth) ? mainTbl.offsetWidth : 700;
+            var h = capture.offsetHeight;
+            blob = await window.htmlToImage.toBlob(capture, {
+              width: w,
+              height: h,
+              pixelRatio: pxRatio,
+              backgroundColor: '#ffffff',
+              fontEmbedCSS: cachedFontCss || undefined,
+              cacheBust: false,
+              style: { transform: 'none', margin: '0', width: w + 'px' },
+              filter: function (node) {
+                if (!node) return true;
+                if (node.style && node.style.display === 'none') return false;
+                return true;
+              }
+            });
+          } else {
+            var canvas = await renderSignatureCanvas();
+            blob = await new Promise(function (res) { canvas.toBlob(res, 'image/png'); });
+          }
+          if (!blob) throw new Error('Không tạo được ảnh PNG.');
+          var fname = typeof getExportFileName === 'function' ? getExportFileName() : 'Chu_Ky_Email.png';
+          if (mode === 'copy' && navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+            try {
+              await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+              return { ok: true, copied: true, filename: fname };
+            } catch (_) {}
+          }
+          downloadBlob(blob, fname);
+          return { ok: true, copied: false, filename: fname };
+        } finally {
+          scaler.style.transform = prevTransform;
+          fitScale();
+        }
+      },
+      copyHtml: function () {
+        if (typeof updateSignature === 'function') updateSignature();
+        var orig = document.getElementById('signatureCapture');
+        var clone = orig.cloneNode(true);
+        ['#rowPhone', '#rowJobTitle', '#spanCompanyLine'].forEach(function (sel) {
+          var n = clone.querySelector(sel);
+          if (n && n.style.display === 'none') n.parentNode.removeChild(n);
+        });
+        clone.style.position = 'fixed';
+        clone.style.left = '-9999px';
+        clone.style.top = '0';
+        document.body.appendChild(clone);
+        var range = document.createRange();
+        range.selectNodeContents(clone);
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) {}
+        selection.removeAllRanges();
+        document.body.removeChild(clone);
+        return { ok: ok };
+      }
+    };
+
+    fitScale();
+    setTimeout(fitScale, 120);
+    if (window.parent && window.parent.SignatureUI && typeof window.parent.SignatureUI._onSigFrameReady === 'function') {
+      window.parent.SignatureUI._onSigFrameReady(window.SigEmbed);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSigEmbed);
+  } else {
+    initSigEmbed();
+  }
+})();
+</script>
+<!-- ps-sig-embed-bridge-end -->
 </body>
 </html>
 

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A4 Poster Renderer</title>
+  <link rel="preload" href="fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/barlow-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/tokens.css?v=3.13">
+  <link rel="stylesheet" href="css/poster.css?v=3.13">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      overflow: hidden;
+      width: 100%;
+    }
+    .embed-stage {
+      width: 100%;
+      padding: 2px 0 12px;
+      box-sizing: border-box;
+    }
+    .embed-viewport {
+      position: relative;
+      margin: 0 auto;
+      overflow: hidden;
+      border-radius: 6px;
+      background: #F6F4EF;
+      box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.07);
+    }
+    .embed-scaler {
+      width: 794px;
+      height: 1123px;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+    .poster__photo-empty svg {
+      width: 36px;
+      height: 36px;
+      opacity: 0.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="embed-stage" id="embed-stage">
+    <div class="embed-viewport" id="embed-viewport">
+      <div class="embed-scaler" id="embed-scaler">
+        <article class="poster" id="poster">
+          <img class="poster__bg" id="p-bg" alt="">
+
+          <div class="poster__content">
+            <header class="poster__head">
+              <div class="poster__logo">
+                <img id="p-logo" alt="" hidden>
+                <span class="poster__logo-text" id="p-logo-text" hidden></span>
+              </div>
+              <h2 class="poster__title">GIỚI THIỆU NHÂN SỰ MỚI</h2>
+              <p class="poster__kicker" lang="en">NEW EMPLOYEE INTRODUCTION</p>
+              <p class="poster__announce-vi" id="p-announce-vi"></p>
+              <p class="poster__announce-en" id="p-announce-en" lang="en"></p>
+            </header>
+
+            <section class="poster__profile">
+              <figure class="poster__photo">
+                <div class="poster__photo-frame" id="p-photo-frame">
+                  <img id="p-photo" alt="" hidden draggable="false">
+                  <div class="poster__photo-empty preview-only" id="p-photo-empty">
+                    <svg fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                    <span>Ảnh chân dung</span>
+                  </div>
+                </div>
+              </figure>
+
+              <div class="poster__details">
+                <div class="poster__detail-row poster__detail-row--name">
+                  <span class="detail-label" id="p-row-salute">Anh / <em lang="en">Mr.</em></span>
+                  <span class="detail-value detail-value--highlight" id="p-row-name"></span>
+                </div>
+                <div class="poster__detail-row">
+                  <span class="detail-label">Chức vụ / <em lang="en">Position</em></span>
+                  <span class="detail-value" id="p-role"></span>
+                </div>
+                <div class="poster__detail-row">
+                  <span class="detail-label">Phòng ban / <em lang="en">Department</em></span>
+                  <span class="detail-value" id="p-dept"></span>
+                </div>
+                <div class="poster__detail-row">
+                  <span class="detail-label">Ngày nhận việc / <em lang="en">Start Date</em></span>
+                  <span class="detail-value" id="p-start"></span>
+                </div>
+                <div class="poster__detail-row">
+                  <span class="detail-label">ĐTDD / <em lang="en">Mobile</em></span>
+                  <span class="detail-value" id="p-phone"></span>
+                </div>
+                <div class="poster__detail-row">
+                  <span class="detail-label">Số nội bộ / <em lang="en">Ext</em></span>
+                  <span class="detail-value" id="p-ext"></span>
+                </div>
+                <div class="poster__detail-row">
+                  <span class="detail-label">Email</span>
+                  <span class="detail-value" id="p-email"></span>
+                </div>
+                <div class="poster__detail-row">
+                  <span class="detail-label">QL trực tiếp / <em lang="en">Direct Manager</em></span>
+                  <span class="detail-value" id="p-manager"></span>
+                </div>
+              </div>
+            </section>
+
+            <section class="poster__welcome-block">
+              <div class="poster__welcome" id="p-welcome"></div>
+              <p class="poster__welcome-salute">
+                <span class="salute-prefix" id="p-salute">Anh / <em lang="en">Mr.</em></span>
+                <strong class="salute-name" id="p-name"></strong>
+              </p>
+              <p class="poster__welcome-join">
+                Gia nhập / <em lang="en">to</em> <strong id="p-join-company"></strong>
+              </p>
+              <div class="poster__wishes">
+                <p class="poster__wish-vi" id="p-msg-vi"></p>
+                <p class="poster__wish-en" id="p-msg-en" lang="en"></p>
+                <p class="poster__wish-org" id="p-wish-company"></p>
+              </div>
+            </section>
+          </div>
+
+          <div class="poster__site-bar">
+            <span id="p-site"></span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js?v=3.13"></script>
+  <script src="vendor/papaparse.min.js?v=3.13"></script>
+  <script src="vendor/html-to-image.js?v=3.13"></script>
+  <script src="vendor/jspdf.umd.min.js?v=3.13"></script>
+  <script type="module">
+    import { loadCompanies } from './js/data.js';
+    import { applyBrand, setLogo, renderPoster, createPhotoController } from './js/poster.js';
+    import { exportPoster } from './js/export.js';
+
+    let currentScale = 0.55;
+    const scaler = document.getElementById('embed-scaler');
+    const viewport = document.getElementById('embed-viewport');
+    const stage = document.getElementById('embed-stage');
+
+    function fitScale() {
+      const avail = stage.clientWidth - 4;
+      if (avail <= 0) return;
+      currentScale = Math.min(1, avail / 794);
+      const scaledW = Math.round(794 * currentScale);
+      const scaledH = Math.round(1123 * currentScale);
+      viewport.style.width = `${scaledW}px`;
+      viewport.style.height = `${scaledH}px`;
+      scaler.style.transform = `scale(${currentScale})`;
+      if (window.frameElement) {
+        window.frameElement.style.height = `${scaledH + 16}px`;
+      }
+    }
+
+    window.addEventListener('resize', fitScale);
+    if (window.ResizeObserver) {
+      new ResizeObserver(fitScale).observe(stage);
+    }
+    fitScale();
+
+    fetch('assets/shared/welcome.svg')
+      .then(r => r.text())
+      .then(svg => {
+        const el = document.getElementById('p-welcome');
+        if (el) el.innerHTML = svg;
+      })
+      .catch(() => {});
+
+    const photoCtrl = createPhotoController({
+      getScale: () => currentScale,
+      onChange: (p) => {
+        if (window.parent && window.parent.OnboardingUI) {
+          window.parent.OnboardingUI._onIframePhotoChange(p);
+        }
+      }
+    });
+
+    window.PosterEmbed = {
+      ready: true,
+      loadCompanies,
+      fitScale,
+      applyCompany(company) {
+        if (!company) return;
+        applyBrand(company);
+        const bg = document.getElementById('p-bg');
+        if (bg) {
+          bg.hidden = !company.background;
+          if (company.background) bg.src = company.background;
+        }
+        setLogo(document.getElementById('p-logo'), document.getElementById('p-logo-text'), company);
+      },
+      render(state, company) {
+        if (!company) return;
+        renderPoster(state, company);
+        fitScale();
+      },
+      setPhoto(src, w, h, opts) {
+        photoCtrl.set(src, w, h, opts);
+      },
+      zoomPhoto(z) {
+        photoCtrl.zoom(z);
+      },
+      centerPhoto() {
+        photoCtrl.center();
+      },
+      clearPhoto() {
+        photoCtrl.clear();
+      },
+      async exportFile(format, basename) {
+        const prev = scaler.style.transform;
+        scaler.style.transform = 'none';
+        try {
+          await exportPoster(document.getElementById('poster'), format, basename);
+        } finally {
+          scaler.style.transform = prev;
+          fitScale();
+        }
+      }
+    };
+
+    if (window.parent && window.parent.OnboardingUI) {
+      window.parent.OnboardingUI._onPosterFrameReady(window.PosterEmbed);
+    }
+  </script>
+</body>
+</html>

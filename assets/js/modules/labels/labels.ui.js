@@ -106,17 +106,19 @@ const LabelsUI = {
           <div class="min-w-0 flex-1">
             <div class="text-sm font-semibold text-slate-900 truncate">${this._esc(t.product_name_vi)}</div>
             <div class="text-[11px] text-slate-500 mt-0.5 truncate">${this._esc(t.ean13_code || 'Chưa có EAN-13')} · ${t.page_width_mm || 100}×${t.page_height_mm || 150}mm</div>
-            <div class="flex items-center gap-3 mt-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5">
               <span class="inline-flex items-center gap-1.5 text-[11px] font-medium ${t.is_active ? 'text-emerald-700' : 'text-slate-500'}">
                 <span class="w-1.5 h-1.5 rounded-full ${t.is_active ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
                 ${t.is_active ? 'Đang mở link' : 'Đã khóa'}
               </span>
-              <button type="button" onclick="event.stopPropagation(); LabelsUI.copyShareLink('${this._esc(t.id)}')" class="text-[11px] font-semibold text-slate-900 underline">
-                Copy link kho
-              </button>
-              <button type="button" onclick="event.stopPropagation(); LabelsUI.openSharePreview('${this._esc(t.id)}')" class="text-[11px] font-medium text-slate-500 underline">
-                Mở thử
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="event.stopPropagation(); LabelsUI.copyShareLink('${this._esc(t.id)}')" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/70 text-slate-800 text-xs font-medium inline-flex items-center cursor-pointer transition-colors">
+                  Copy link kho
+                </button>
+                <button type="button" onclick="event.stopPropagation(); LabelsUI.openSharePreview('${this._esc(t.id)}')" class="h-9 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/80 text-slate-700 text-xs font-medium inline-flex items-center cursor-pointer transition-colors">
+                  Mở thử
+                </button>
+              </div>
             </div>
           </div>
           <svg class="w-4 h-4 text-slate-300 shrink-0 mt-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>

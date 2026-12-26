@@ -190,7 +190,7 @@ const BookingUI = {
       const isActive = p === currentPage;
       return `
         <button type="button" onclick="BookingUI.setPage('${moduleName}', ${p})"
-                class="min-w-[34px] h-8 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                class="min-w-[36px] h-9 sm:min-w-[34px] sm:h-8 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-slate-900 text-white shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -211,7 +211,7 @@ const BookingUI = {
         <div class="flex items-center gap-1.5 flex-wrap justify-center">
           <button type="button"
                   ${hasPrev ? `onclick="BookingUI.setPage('${moduleName}', ${currentPage - 1})"` : 'disabled'}
-                  class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors flex items-center gap-1 font-semibold disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
+                  class="min-w-[36px] h-9 sm:h-8 px-2.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors flex items-center justify-center gap-1 font-semibold disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             <span class="hidden sm:inline">Trước</span>
           </button>
@@ -220,7 +220,7 @@ const BookingUI = {
           </div>
           <button type="button"
                   ${hasNext ? `onclick="BookingUI.setPage('${moduleName}', ${currentPage + 1})"` : 'disabled'}
-                  class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors flex items-center gap-1 font-semibold disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
+                  class="min-w-[36px] h-9 sm:h-8 px-2.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors flex items-center justify-center gap-1 font-semibold disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
             <span class="hidden sm:inline">Sau</span>
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
           </button>
@@ -250,7 +250,7 @@ const BookingUI = {
   consumeUrlIntent() {
     try {
       const url = new URL(window.location.href);
-      const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'companies', 'warehouse-labels', 'qr-studio', 'events', 'event-overview', 'event-calls', 'event-invite', 'event-list', 'event-guests'];
+      const validTabs = ['overview', 'timeline', 'approval', 'my-bookings', 'technicians', 'users', 'companies', 'warehouse-labels', 'qr-studio', 'signature', 'onboarding', 'events', 'event-overview', 'event-calls', 'event-invite', 'event-list', 'event-guests'];
       const tabParam = url.searchParams.get('tab');
       const hashTab = (url.hash || '').replace(/^#/, '');
       if (tabParam && validTabs.includes(tabParam)) {
@@ -537,10 +537,13 @@ const BookingUI = {
     const mobileGroupEvents = document.getElementById('mobile-group-events');
 
     const userRole = (BookingData.currentUser?.role || '').toLowerCase();
-    const isAdmin = userRole === 'admin';
-    const isApprover = userRole === 'approver' || userRole === 'lead' || userRole === 'manager';
-    const isRequester = userRole === 'requester' || userRole === 'user' || userRole === 'pm';
-    const canUseExtensions = !isTechnician && (isAdmin || isApprover || isRequester || userRole !== 'technician');
+    const isSuper = BookingData.isSuperAdmin();
+    const isAdmin = isSuper || userRole === 'admin';
+    const canSeeUsers = isAdmin && (canViewUsers || canManageUsers || BookingData.hasPermission('manage_permissions'));
+    const canManageCompanies = isSuper || isAdmin || BookingData.hasPermission('manage_companies');
+    const canAccessSigQr = isSuper || BookingData.hasPermission('access_signature_qr');
+    const canAccessOnboarding = isSuper || BookingData.hasPermission('access_onboarding');
+    const canUseExtensions = canAccessSigQr || canAccessOnboarding;
     const canViewExtensions = isAdmin;
 
     // 1. Sidebar & Mobile Tabs Visibility
@@ -579,16 +582,16 @@ const BookingUI = {
     setElemVisible(tabTechnicians, canViewTechs);
     setElemVisible(mobileTechnicians, canViewTechs);
 
-    setElemVisible(tabUsers, canViewUsers && isAdmin);
-    setElemVisible(mobileUsers, canViewUsers && isAdmin);
+    setElemVisible(tabUsers, canSeeUsers);
+    setElemVisible(mobileUsers, canSeeUsers);
     const tabCompanies = document.getElementById('sidebar-tab-companies');
     const mobileCompanies = document.getElementById('mobile-tab-companies');
-    setElemVisible(tabCompanies, isAdmin);
-    setElemVisible(mobileCompanies, isAdmin);
+    setElemVisible(tabCompanies, canManageCompanies);
+    setElemVisible(mobileCompanies, canManageCompanies);
 
-    const canAccessEvents = BookingData.isSuperAdmin() || BookingData.hasPermission('access_events');
-    const canAccessLabels = BookingData.isSuperAdmin() || BookingData.hasPermission('access_warehouse_labels');
-    const isEventAdmin = BookingData.isSuperAdmin();
+    const canAccessEvents = isSuper || BookingData.hasPermission('access_events');
+    const canAccessLabels = isSuper || BookingData.hasPermission('access_warehouse_labels');
+    const isEventAdmin = isSuper;
     if (groupEvents) groupEvents.classList.toggle('hidden', !canAccessEvents);
     if (mobileGroupEvents) mobileGroupEvents.classList.toggle('hidden', !canAccessEvents);
     const tabWarehouseLabels = document.getElementById('sidebar-tab-warehouse-labels');
@@ -597,8 +600,16 @@ const BookingUI = {
     setElemVisible(mobileWarehouseLabels, canAccessLabels);
     const tabQrStudio = document.getElementById('sidebar-tab-qr-studio');
     const mobileQrStudio = document.getElementById('mobile-tab-qr-studio');
-    setElemVisible(tabQrStudio, canUseExtensions);
-    setElemVisible(mobileQrStudio, canUseExtensions);
+    setElemVisible(tabQrStudio, canAccessSigQr);
+    setElemVisible(mobileQrStudio, canAccessSigQr);
+    const tabSignature = document.getElementById('sidebar-tab-signature');
+    const mobileSignature = document.getElementById('mobile-tab-signature');
+    setElemVisible(tabSignature, canAccessSigQr);
+    setElemVisible(mobileSignature, canAccessSigQr);
+    const tabOnboarding = document.getElementById('sidebar-tab-onboarding');
+    const mobileOnboarding = document.getElementById('mobile-tab-onboarding');
+    setElemVisible(tabOnboarding, canAccessOnboarding);
+    setElemVisible(mobileOnboarding, canAccessOnboarding);
     const tabEventGuests = document.getElementById('sidebar-tab-event-guests');
     const mobileEventGuests = document.getElementById('mobile-tab-event-guests');
     setElemVisible(tabEventGuests, isEventAdmin);
@@ -606,7 +617,7 @@ const BookingUI = {
 
     const sideSettings = document.getElementById('sidebar-settings-group');
     const mobileSettings = document.getElementById('mobile-settings-group');
-    const canSeeSettings = isAdmin && (canViewUsers || canManageUsers || BookingData.hasPermission('manage_permissions'));
+    const canSeeSettings = canSeeUsers || canManageCompanies;
     if (sideSettings) sideSettings.classList.toggle('hidden', !canSeeSettings);
     if (mobileSettings) mobileSettings.classList.toggle('hidden', !canSeeSettings);
 
@@ -648,8 +659,10 @@ const BookingUI = {
     if (targetTab === 'timeline' && !canViewSchedule) targetTab = 'my-bookings';
     if (targetTab === 'approval' && !canViewApproval) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if (targetTab === 'technicians' && !canViewTechs) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
-    if (targetTab === 'users' && (!canViewUsers || !isAdmin)) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
-    if (targetTab === 'companies' && !isAdmin) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
+    if (targetTab === 'users' && !canSeeUsers) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
+    if (targetTab === 'companies' && !canManageCompanies) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
+    if ((targetTab === 'signature' || targetTab === 'qr-studio') && !canAccessSigQr) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
+    if (targetTab === 'onboarding' && !canAccessOnboarding) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if (targetTab === 'warehouse-labels' && !canAccessLabels) targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
     if ((targetTab === 'event-list' || targetTab === 'event-calls' || targetTab === 'event-overview') && !canAccessEvents) {
       targetTab = canViewSchedule ? 'timeline' : 'my-bookings';
@@ -1676,7 +1689,7 @@ const BookingUI = {
       this._navGroupsOpen.events = true;
       this._navGroupsOpen.tools = false;
       this._navGroupsOpen.settings = false;
-    } else if (['warehouse-labels', 'qr-studio'].includes(tabName)) {
+    } else if (['warehouse-labels', 'qr-studio', 'signature', 'onboarding'].includes(tabName)) {
       this._navGroupsOpen.booking = false;
       this._navGroupsOpen.events = false;
       this._navGroupsOpen.tools = true;
@@ -1733,7 +1746,7 @@ const BookingUI = {
       overviewIconBox.classList.toggle('border-slate-200/80', !isOverviewActive);
     }
     const isEventTabActive = String(this.activeTab || '').startsWith('event-');
-    const isToolsTabActive = ['warehouse-labels', 'qr-studio'].includes(this.activeTab);
+    const isToolsTabActive = ['warehouse-labels', 'qr-studio', 'signature', 'onboarding'].includes(this.activeTab);
     const isSettingsTabActive = ['users', 'companies'].includes(this.activeTab);
     const isBookingTabActive = ['timeline', 'approval', 'my-bookings', 'technicians'].includes(this.activeTab);
 
@@ -1796,12 +1809,16 @@ const BookingUI = {
     const canViewUsers = BookingData.hasPermission('view_users');
 
     // BAO VE PHAN QUYEN
+    const isSuperSwitch = BookingData.isSuperAdmin();
+    const isAdminSwitch = isSuperSwitch || (BookingData.currentUser?.role || '').toLowerCase() === 'admin';
     if (tabName === 'timeline' && !canViewSchedule) tabName = 'my-bookings';
     if (tabName === 'approval' && !canViewApproval) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
     if (tabName === 'technicians' && !canViewTechs) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
-    if (tabName === 'users' && (!canViewUsers || BookingData.currentUser?.role !== 'admin')) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
-    if (tabName === 'companies' && BookingData.currentUser?.role !== 'admin') tabName = canViewSchedule ? 'timeline' : 'my-bookings';
-    if (tabName === 'warehouse-labels' && !(BookingData.isSuperAdmin() || BookingData.hasPermission('access_warehouse_labels'))) tabName = 'my-bookings';
+    if (tabName === 'users' && (!canViewUsers || !isAdminSwitch)) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
+    if (tabName === 'companies' && !(isAdminSwitch || BookingData.hasPermission('manage_companies'))) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
+    if ((tabName === 'signature' || tabName === 'qr-studio') && !(isSuperSwitch || BookingData.hasPermission('access_signature_qr'))) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
+    if (tabName === 'onboarding' && !(isSuperSwitch || BookingData.hasPermission('access_onboarding'))) tabName = canViewSchedule ? 'timeline' : 'my-bookings';
+    if (tabName === 'warehouse-labels' && !(isSuperSwitch || BookingData.hasPermission('access_warehouse_labels'))) tabName = 'my-bookings';
     if (tabName.startsWith('event-') && (BookingData.currentUser?.role === 'technician' || Boolean(BookingData.currentUser?.is_technician))) tabName = 'my-bookings';
 
     const prevActiveTab = this.activeTab;
@@ -1865,6 +1882,8 @@ const BookingUI = {
       companies: ['Danh sách công ty', 'Cài đặt / Công ty', 'Quản lý thông tin pháp nhân, liên hệ, website và cấu hình QR Code chuẩn cho từng công ty.'],
       'warehouse-labels': ['In tem kho (100×150mm)', 'Tiện ích / In tem kho', 'Quản trị mẫu tem sản phẩm chuẩn vector EAN-13 và cấp link in riêng cho Kho.'],
       'qr-studio': ['Tạo QR Code thương hiệu', 'Tiện ích / Tạo QR Code', 'Tạo mã QR chấm tròn, màu nhấn, logo công ty, lồng ghép hình ảnh và xuất file SVG vector.'],
+      signature: ['Chữ ký email', 'Tiện ích / Chữ ký email', 'Tạo chữ ký email chuẩn nhận diện thương hiệu cho các công ty thành viên Phúc Sinh Group.'],
+      onboarding: ['Ảnh onboarding nhân sự mới', 'Tiện ích / Ảnh onboarding', 'Thiết kế thông báo chào đón nhân sự mới đúng logo, nền, font chuẩn và xuất file A4 PNG / PDF.'],
       'event-list': ['Danh sách sự kiện', 'Sự kiện / Danh sách', 'Tạo mới, theo dõi tiến độ và bấm vào từng sự kiện để gọi mời & xem thống kê.'],
       'event-calls': ['Chi tiết sự kiện', 'Sự kiện / Chi tiết', 'Gọi mời khách, cập nhật trạng thái sự kiện, xem thống kê và xuất báo cáo.'],
       'event-invite': ['Thiết kế thiệp mời', 'Sự kiện / Thiệp mời', 'Tải nền A4, kéo thả vị trí tên & chức vụ (font Barlow), lưu mẫu và xuất PDF hàng loạt.'],
@@ -1878,7 +1897,7 @@ const BookingUI = {
     if (mobileModuleEl) {
       if (String(tabName || '').startsWith('event-')) mobileModuleEl.textContent = 'Sự kiện & Khách mời';
       else if (tabName === 'users' || tabName === 'companies') mobileModuleEl.textContent = 'Cài đặt';
-      else if (tabName === 'warehouse-labels' || tabName === 'qr-studio') mobileModuleEl.textContent = 'Tiện ích';
+      else if (['warehouse-labels', 'qr-studio', 'signature', 'onboarding'].includes(tabName)) mobileModuleEl.textContent = 'Tiện ích';
       else if (tabName === 'overview') mobileModuleEl.textContent = 'K-Workspace';
       else mobileModuleEl.textContent = 'Điều phối kỹ thuật';
     }
@@ -1924,6 +1943,8 @@ const BookingUI = {
     const usersPanel = document.getElementById('panel-users');
     const warehouseLabelsPanel = document.getElementById('panel-warehouse-labels');
     const qrStudioPanel = document.getElementById('panel-qr-studio');
+    const signaturePanel = document.getElementById('panel-signature');
+    const onboardingPanel = document.getElementById('panel-onboarding');
     const companiesPanel = document.getElementById('panel-companies');
     const eventsPanel = document.getElementById('panel-events');
 
@@ -1937,6 +1958,8 @@ const BookingUI = {
       companies: companiesPanel,
       'warehouse-labels': warehouseLabelsPanel,
       'qr-studio': qrStudioPanel,
+      signature: signaturePanel,
+      onboarding: onboardingPanel,
       'event-overview': eventsPanel,
       'event-calls': eventsPanel,
       'event-invite': eventsPanel,
@@ -1980,7 +2003,8 @@ const BookingUI = {
       !document.getElementById('user-detail-view')?.classList.contains('hidden') ||
       !document.getElementById('user-add-view')?.classList.contains('hidden')
     );
-    const hideBottomBar = tabName === 'event-invite' || isSubUserView;
+    const isSubCompanyView = tabName === 'companies' && window.CompaniesUI && CompaniesUI.viewMode === 'detail';
+    const hideBottomBar = tabName === 'event-invite' || isSubUserView || isSubCompanyView;
     if (mobileBar) mobileBar.classList.toggle('hidden', hideBottomBar);
 
     const slot2Btn = document.getElementById('mobile-bottom-tab-timeline');
@@ -2120,6 +2144,10 @@ const BookingUI = {
       LabelsUI.render();
     } else if (this.activeTab === 'qr-studio' && window.QrStudioUI) {
       QrStudioUI.render();
+    } else if (this.activeTab === 'signature' && window.SignatureUI) {
+      SignatureUI.render();
+    } else if (this.activeTab === 'onboarding' && window.OnboardingUI) {
+      OnboardingUI.render();
     } else if (String(this.activeTab || '').startsWith('event-') && window.EventsUI) {
       EventsUI.render(this.activeTab);
     }
@@ -2252,8 +2280,8 @@ const BookingUI = {
     const calGridContainer = document.getElementById('calendar-28days-container');
 
     if (gridBtn && listBtn) {
-      const activeClass = 'w-8 h-7 rounded-lg bg-white text-slate-900 shadow-2xs transition-colors cursor-pointer flex items-center justify-center';
-      const inactiveClass = 'w-8 h-7 rounded-lg text-slate-500 hover:text-slate-900 transition-colors cursor-pointer flex items-center justify-center';
+      const activeClass = 'w-9 h-9 lg:w-8 lg:h-7 rounded-lg bg-white text-slate-900 shadow-2xs transition-colors cursor-pointer flex items-center justify-center';
+      const inactiveClass = 'w-9 h-9 lg:w-8 lg:h-7 rounded-lg text-slate-500 hover:text-slate-900 transition-colors cursor-pointer flex items-center justify-center';
       gridBtn.className = this.calendarViewMode === 'grid' ? activeClass : inactiveClass;
       listBtn.className = this.calendarViewMode === 'list' ? activeClass : inactiveClass;
     }
@@ -2820,7 +2848,7 @@ const BookingUI = {
           <h4 class="text-sm sm:text-base font-semibold tracking-tight text-slate-900">Không còn yêu cầu chờ duyệt</h4>
           <p class="text-xs text-slate-500 mt-1 leading-relaxed">Tất cả yêu cầu đã được xử lý và đồng bộ lên lịch trực.</p>
           <div class="mt-4 flex items-center justify-center gap-2">
-            <button onclick="BookingUI.switchTab('timeline')" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
+            <button onclick="BookingUI.switchTab('timeline')" type="button" class="inline-flex items-center gap-1.5 h-10 sm:h-9 px-4 rounded-xl text-xs font-medium text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
               <svg class="w-3.5 h-3.5 text-slate-900" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
               <span>Xem lịch trực</span>
             </button>
@@ -4958,7 +4986,7 @@ const BookingUI = {
               </div>
               <div class="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500 truncate">
                 ${t.phone ? `
-                  <a href="tel:${t.phone}" onclick="event.stopPropagation()" class="font-mono text-slate-600 hover:text-slate-900">${t.phone}</a>
+                  <span class="font-mono text-slate-600">${t.phone}</span>
                   <span class="text-slate-300">•</span>
                 ` : ''}
                 <span class="font-medium text-slate-700">${assignedCount} task</span>
@@ -4968,7 +4996,12 @@ const BookingUI = {
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
-            <a href="template-report.html?tech=${t.tech_id}" onclick="event.stopPropagation()" class="w-8 h-8 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center transition-colors" title="Xem &amp; xuất báo cáo" aria-label="Báo cáo">
+            ${t.phone ? `
+              <a href="tel:${t.phone}" onclick="event.stopPropagation()" class="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 inline-flex items-center justify-center transition-colors" title="Gọi ${t.phone}" aria-label="Gọi ${t.phone}">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+              </a>
+            ` : ''}
+            <a href="template-report.html?tech=${t.tech_id}" onclick="event.stopPropagation()" class="w-9 h-9 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center transition-colors" title="Xem &amp; xuất báo cáo" aria-label="Báo cáo">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             </a>
             ${canManageTechs ? Lucide.chevronRight : ''}

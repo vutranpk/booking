@@ -1959,7 +1959,7 @@ const EventsUI = {
     const dirActionsHtml = `
       <div class="flex items-center gap-2 w-full sm:w-auto">
         <button type="button" onclick="EventsUI.openGuestImportModal(null)"
-          class="h-8 lg:h-9 px-3 rounded-xl bg-slate-100/80 hover:bg-slate-100 text-slate-700 hover:text-slate-900 font-medium text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
+          class="h-9 px-3.5 rounded-xl bg-slate-100/80 hover:bg-slate-100 text-slate-700 hover:text-slate-900 font-medium text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
           <span>Nhập Excel</span>
         </button>
         <button type="button" onclick="EventsUI.openGuestFormModal(null, null)"

@@ -901,6 +901,7 @@ const KDropdown = {
   refresh(root = document) {
     if (!root || !root.querySelectorAll) return;
     root.querySelectorAll('select').forEach((sel) => this.enhance(sel));
+    if (window.KDatePicker) KDatePicker.refresh(root);
   },
 
   init() {
@@ -911,6 +912,7 @@ const KDropdown = {
         for (const node of m.addedNodes) {
           if (node.nodeType !== 1) continue;
           if (node.tagName === 'SELECT') this.enhance(node);
+          else if (node.tagName === 'INPUT' && node.type === 'date' && window.KDatePicker) KDatePicker.enhance(node);
           else if (node.querySelectorAll) this.refresh(node);
         }
       }
@@ -919,6 +921,243 @@ const KDropdown = {
   }
 };
 
+/**
+ * KDatePicker - Unified Design System Custom Calendar Dropdown
+ * Automatically upgrades native <input type="date"> to K-Workspace's calendar dropdown
+ * (dd/mm/yyyy display, Vietnamese month grid, quick Today/Clear, synced ISO YYYY-MM-DD value).
+ */
+const KDatePicker = {
+  _globalBound: false,
+
+  _pad(n) {
+    return String(n).padStart(2, '0');
+  },
+
+  _toIso(y, m, d) {
+    return `${y}-${this._pad(m)}-${this._pad(d)}`;
+  },
+
+  _formatVi(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+  },
+
+  _closeAll(exceptWrap = null) {
+    document.querySelectorAll('[data-k-datepicker-wrap="1"]').forEach((wrap) => {
+      if (exceptWrap && wrap === exceptWrap) return;
+      const menu = wrap.querySelector('[data-k-dp-menu="1"]');
+      const chev = wrap.querySelector('[data-k-dp-chev="1"]');
+      const trig = wrap.querySelector('[data-k-dp-trig="1"]');
+      if (menu) menu.classList.add('hidden');
+      if (chev) chev.classList.remove('rotate-180');
+      if (trig) trig.setAttribute('aria-expanded', 'false');
+    });
+  },
+
+  _bindGlobal() {
+    if (this._globalBound) return;
+    this._globalBound = true;
+    document.addEventListener('click', (e) => {
+      const activeWrap = e.target.closest('[data-k-datepicker-wrap="1"]');
+      if (!activeWrap) this._closeAll();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this._closeAll();
+    });
+  },
+
+  enhance(input) {
+    if (!input || input.tagName !== 'INPUT' || input.type !== 'date') return;
+    if (input.dataset.kDatepicker === '1' || input.dataset.kNative === 'true') return;
+    if (input.classList.contains('sr-only') || input.classList.contains('hidden')) return;
+    if (!input.parentElement) return;
+
+    this._bindGlobal();
+    input.dataset.kDatepicker = '1';
+
+    const origClass = input.className || '';
+    const isFull = /\bw-full\b/.test(origClass);
+    const heightCls = /\bh-8\b/.test(origClass) ? 'h-8' : (/\bh-9\b/.test(origClass) ? 'h-9' : 'h-10');
+
+    const wrap = document.createElement('div');
+    wrap.dataset.kDatepickerWrap = '1';
+    wrap.className = `relative ${isFull ? 'w-full' : 'inline-block min-w-[145px]'}`;
+
+    input.parentElement.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    input.className = 'sr-only pointer-events-none';
+    input.tabIndex = -1;
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.dataset.kDpTrig = '1';
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.className = `w-full ${heightCls} px-3 rounded-xl bg-slate-100/80 hover:bg-white border border-transparent hover:border-slate-200 focus:bg-white focus:border-slate-300 focus:outline-none flex items-center justify-between gap-2 text-left transition-colors cursor-pointer`;
+    trigger.innerHTML = `
+      <span class="flex items-center gap-2 min-w-0">
+        <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span data-k-dp-label="1" class="text-xs font-medium truncate"></span>
+      </span>
+      <svg data-k-dp-chev="1" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+    `;
+
+    const menu = document.createElement('div');
+    menu.dataset.kDpMenu = '1';
+    menu.className = 'hidden absolute left-0 top-full mt-1.5 w-[276px] bg-white rounded-2xl border border-slate-200/90 shadow-xl z-[75] p-3.5 select-none';
+
+    wrap.appendChild(trigger);
+    wrap.appendChild(menu);
+
+    const now = new Date();
+    const todayIso = this._toIso(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    let viewYear = now.getFullYear();
+    let viewMonth = now.getMonth(); // 0..11
+
+    const syncTrigger = () => {
+      const lbl = trigger.querySelector('[data-k-dp-label="1"]');
+      if (!lbl) return;
+      const vi = this._formatVi(input.value);
+      if (vi) {
+        lbl.textContent = vi;
+        lbl.className = 'text-xs font-medium font-mono text-slate-900 truncate';
+      } else {
+        lbl.textContent = 'dd/mm/yyyy';
+        lbl.className = 'text-xs font-normal font-mono text-slate-400 truncate';
+      }
+    };
+
+    const setDateValue = (iso) => {
+      input.value = iso;
+      syncTrigger();
+      this._closeAll();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    const renderCalendar = () => {
+      const firstDay = new Date(viewYear, viewMonth, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+      let cellsHtml = '';
+      for (let i = 0; i < startOffset; i++) {
+        cellsHtml += `<div></div>`;
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = this._toIso(viewYear, viewMonth + 1, d);
+        const isSel = iso === input.value;
+        const isToday = iso === todayIso;
+        const cls = isSel
+          ? 'bg-slate-900 text-white font-semibold shadow-2xs'
+          : (isToday
+            ? 'ring-1 ring-slate-900/25 text-slate-900 font-semibold hover:bg-slate-100'
+            : 'text-slate-700 hover:bg-slate-100 font-medium');
+        cellsHtml += `
+          <button type="button" data-iso="${iso}" class="h-8 w-full rounded-lg text-xs flex items-center justify-center transition-colors cursor-pointer ${cls}">
+            ${d}
+          </button>
+        `;
+      }
+
+      menu.innerHTML = `
+        <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+          <div class="flex items-center gap-1.5">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-700">Chọn ngày</span>
+            <span class="text-xs font-semibold text-slate-900">Tháng ${viewMonth + 1}, ${viewYear}</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" data-nav="-1" class="w-7 h-7 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer" aria-label="Tháng trước">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button type="button" data-nav="1" class="w-7 h-7 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer" aria-label="Tháng sau">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-7 text-center text-[10px] font-medium text-slate-400 py-1.5">
+          <div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div><div>CN</div>
+        </div>
+        <div class="grid grid-cols-7 gap-1">${cellsHtml}</div>
+        <div class="pt-2.5 mt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+          <button type="button" data-quick="today" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-slate-700 text-[11px] font-medium transition-colors cursor-pointer">Hôm nay</button>
+          ${!input.required ? `<button type="button" data-quick="clear" class="px-2 py-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 text-[11px] font-medium transition-colors cursor-pointer">Xóa</button>` : ''}
+        </div>
+      `;
+
+      menu.querySelectorAll('button[data-nav]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          viewMonth += Number(btn.dataset.nav);
+          if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+          else if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+          renderCalendar();
+        });
+      });
+
+      menu.querySelectorAll('button[data-iso]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setDateValue(btn.dataset.iso);
+        });
+      });
+
+      const todayBtn = menu.querySelector('button[data-quick="today"]');
+      if (todayBtn) todayBtn.addEventListener('click', (e) => { e.stopPropagation(); setDateValue(todayIso); });
+      const clearBtn = menu.querySelector('button[data-quick="clear"]');
+      if (clearBtn) clearBtn.addEventListener('click', (e) => { e.stopPropagation(); setDateValue(''); });
+    };
+
+    trigger.addEventListener('click', () => {
+      const isOpen = !menu.classList.contains('hidden');
+      if (isOpen) {
+        this._closeAll();
+      } else {
+        if (window.KDropdown) KDropdown._closeAll();
+        this._closeAll(wrap);
+        if (input.value && /^\d{4}-\d{2}-\d{2}$/.test(input.value)) {
+          const [y, m] = input.value.split('-').map(Number);
+          viewYear = y;
+          viewMonth = m - 1;
+        }
+        renderCalendar();
+
+        // Prevent horizontal & vertical overflow near viewport edges
+        const rect = wrap.getBoundingClientRect();
+        const alignRight = (rect.left + 284 > window.innerWidth) && (rect.right >= 280);
+        const openUp = (rect.bottom + 320 > window.innerHeight) && (rect.top >= 320);
+        menu.classList.toggle('left-0', !alignRight);
+        menu.classList.toggle('right-0', alignRight);
+        menu.classList.toggle('top-full', !openUp);
+        menu.classList.toggle('mt-1.5', !openUp);
+        menu.classList.toggle('bottom-full', openUp);
+        menu.classList.toggle('mb-1.5', openUp);
+
+        menu.classList.remove('hidden');
+        trigger.querySelector('[data-k-dp-chev="1"]')?.classList.add('rotate-180');
+        trigger.setAttribute('aria-expanded', 'true');
+      }
+    });
+
+    input.addEventListener('change', syncTrigger);
+    input.addEventListener('input', syncTrigger);
+    input.addEventListener('k-sync', syncTrigger);
+    input._kSyncDate = syncTrigger;
+    syncTrigger();
+  },
+
+  sync(inputOrId) {
+    const el = typeof inputOrId === 'string' ? document.getElementById(inputOrId) : inputOrId;
+    if (el && typeof el._kSyncDate === 'function') el._kSyncDate();
+  },
+
+  refresh(root = document) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('input[type="date"]').forEach((inp) => this.enhance(inp));
+  }
+};
+
+window.KDatePicker = KDatePicker;
 window.KDropdown = KDropdown;
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => KDropdown.init());

@@ -1,7 +1,7 @@
 // K-Workspace Service Worker (PWA & Push Notifications)
 // Version: 20261127.02
 
-const CACHE_NAME = 'k-workspace-v2';
+const CACHE_NAME = 'k-workspace-v4';
 const CORE_SHELL_URLS = [
   './',
   './index.html',
@@ -127,8 +127,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Bypass cross-origin APIs (Supabase REST/Realtime, CDNs, chrome-extension)
+  // Bypass cross-origin APIs and embedded sub-apps (/signature/, /new-personnel/)
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes('/signature/') || url.pathname.includes('/new-personnel/')) return;
 
   event.respondWith(
     fetch(req)

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" class="h-full bg-slate-50">
 <head>
+  <script>if (window.self !== window.top || new URLSearchParams(location.search).get('embed') === '1') document.documentElement.classList.add('embed-mode');</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cổng Mẫu Chữ Ký Email - Phúc Sinh Group</title>
@@ -49,6 +50,8 @@
   </script>
 
   <style>
+    html.embed-mode header,
+    html.embed-mode footer { display: none !important; }
     .bg-phucsinh-gradient {
       background: linear-gradient(135deg, #0b1428 0%, #192b52 50%, #213664 100%);
     }

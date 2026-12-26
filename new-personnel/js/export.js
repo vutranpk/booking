@@ -18,11 +18,30 @@ function options(poster) {
     fontEmbedCSS: fontCSS,
     cacheBust: false,
     style: { transform: 'none', margin: '0' },
-    filter: (node) => !(node.classList && node.classList.contains('preview-only')),
+    filter: (node) => {
+      if (!node) return true;
+      if (node.hidden) return false;
+      if (node.tagName === 'IMG' && !node.getAttribute('src')) return false;
+      if (node.classList && node.classList.contains('preview-only')) return false;
+      return true;
+    },
   };
 }
 
+async function waitForImages(poster) {
+  const imgs = Array.from(poster.querySelectorAll('img')).filter(img => !img.hidden && img.getAttribute('src'));
+  await Promise.all(imgs.map((img) => {
+    if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+    return new Promise((res) => {
+      const done = () => { img.removeEventListener('load', done); img.removeEventListener('error', done); res(); };
+      img.addEventListener('load', done);
+      img.addEventListener('error', done);
+    });
+  }));
+}
+
 async function prepare(poster) {
+  await waitForImages(poster);
   await document.fonts.ready;
   if (!fontCSS) fontCSS = await window.htmlToImage.getFontEmbedCSS(poster);
   // Lần chụp đầu, trình duyệt đôi khi chưa giải mã xong ảnh nền → chụp nháp một lần nhỏ.

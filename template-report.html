@@ -138,28 +138,23 @@
       <h1 class="text-[16px] font-semibold font-display text-slate-900 tracking-tight leading-snug">Báo cáo vận hành</h1>
     </div>
 
-    <!-- Row 2: Compact Filters Strip -->
+    <!-- Row 2: Compact Filters Strip (Zero Nested Boxes) -->
     <div class="px-3 lg:px-5 py-2 bg-[#f7f8fa] sm:border-t sm:border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
-      <div class="grid grid-cols-1 sm:flex sm:items-center gap-2 min-w-0">
+      <div class="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-center gap-2 min-w-0">
         <!-- Select Kỹ sư -->
-        <div class="flex items-center gap-2 bg-white border border-slate-200/90 rounded-xl h-9 px-3 min-w-0">
-          <label for="tech-select" class="text-xs font-medium text-slate-400 shrink-0">Kỹ sư</label>
-          <select id="tech-select" onchange="ReportApp.onTechChange(this.value)" class="flex-1 min-w-0 bg-transparent text-xs font-semibold text-slate-900 focus:outline-none cursor-pointer truncate">
+        <div class="flex items-center gap-2 min-w-0">
+          <label for="tech-select" class="text-[11px] font-medium text-slate-500 shrink-0">Kỹ sư</label>
+          <select id="tech-select" onchange="ReportApp.onTechChange(this.value)" class="h-9 flex-1 sm:w-48 min-w-0 text-xs font-semibold text-slate-900 cursor-pointer">
             <!-- Populated dynamically via JS -->
           </select>
         </div>
 
         <!-- Date Range -->
-        <div class="flex items-center justify-between sm:justify-start gap-2 bg-white border border-slate-200/90 rounded-xl h-9 px-3 min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial">
-            <span class="text-[11px] font-medium text-slate-400 shrink-0">Từ</span>
-            <input type="date" id="start-date-input" onchange="ReportApp.onDateRangeChange()" class="bg-transparent text-xs font-medium text-slate-800 focus:outline-none cursor-pointer font-mono min-w-0 w-full sm:w-auto">
-          </div>
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-[11px] font-medium text-slate-500 shrink-0">Từ</span>
+          <input type="date" id="start-date-input" onchange="ReportApp.onDateRangeChange()" class="h-9 w-full sm:w-auto text-xs font-medium text-slate-800 font-mono">
           <span class="text-slate-300 shrink-0">→</span>
-          <div class="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial">
-            <span class="text-[11px] font-medium text-slate-400 shrink-0">Đến</span>
-            <input type="date" id="end-date-input" onchange="ReportApp.onDateRangeChange()" class="bg-transparent text-xs font-medium text-slate-800 focus:outline-none cursor-pointer font-mono min-w-0 w-full sm:w-auto">
-          </div>
+          <input type="date" id="end-date-input" onchange="ReportApp.onDateRangeChange()" class="h-9 w-full sm:w-auto text-xs font-medium text-slate-800 font-mono">
         </div>
       </div>
 

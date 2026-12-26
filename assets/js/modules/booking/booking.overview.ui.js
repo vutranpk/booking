@@ -284,9 +284,9 @@ if (typeof BookingUI !== 'undefined') {
     document.querySelectorAll('[data-chart-range]').forEach(btn => {
       const isActiveRange = btn.getAttribute('data-chart-range') === chartRange;
       if (isActiveRange) {
-        btn.className = 'px-2.5 py-1 rounded-lg bg-white text-slate-900 font-semibold shadow-2xs transition-colors cursor-pointer';
+        btn.className = 'min-h-[36px] sm:min-h-0 px-3 sm:px-2.5 py-1 rounded-lg bg-white text-slate-900 font-semibold shadow-2xs inline-flex items-center transition-colors cursor-pointer';
       } else {
-        btn.className = 'px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-900 font-medium transition-colors cursor-pointer';
+        btn.className = 'min-h-[36px] sm:min-h-0 px-3 sm:px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-900 font-medium inline-flex items-center transition-colors cursor-pointer';
       }
     });
 
@@ -719,7 +719,7 @@ if (typeof BookingUI !== 'undefined') {
             <p class="text-[11px] text-rose-700/80 truncate hidden sm:block">Các task đã tới hạn nhưng chưa xác nhận hoàn tất.</p>
           </div>
         </div>
-        <button type="button" onclick="BookingUI.openDetailModal('${overdueBookings[0].booking_id}')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium shrink-0 transition-colors cursor-pointer shadow-2xs whitespace-nowrap">
+        <button type="button" onclick="BookingUI.openDetailModal('${overdueBookings[0].booking_id}')" class="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium shrink-0 transition-colors cursor-pointer shadow-2xs whitespace-nowrap inline-flex items-center">
           Hoàn tất ngay
         </button>
       </div>

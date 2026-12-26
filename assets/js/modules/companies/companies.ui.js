@@ -54,12 +54,14 @@ const CompaniesUI = {
       this.draft = this._emptyDraft();
     }
     this.viewMode = 'detail';
+    if (window.BookingUI) BookingUI.syncMobileBottomBar('companies');
     this.render();
   },
 
   backToList() {
     this.viewMode = 'list';
     this.draft = null;
+    if (window.BookingUI) BookingUI.syncMobileBottomBar('companies');
     this.render();
   },
 
@@ -145,7 +147,7 @@ const CompaniesUI = {
           <td class="py-3.5 px-3 text-xs font-mono text-slate-600">${this._esc(c.code || '—')}</td>
           <td class="py-3.5 px-3 text-xs text-slate-600 truncate max-w-[200px]">${this._esc(c.website || c.email || '—')}</td>
           <td class="py-3.5 px-3">
-            <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200/75 text-[11px] text-slate-700">
+            <div class="inline-flex items-center gap-1.5 text-xs text-slate-600">
               <span class="w-2.5 h-2.5 rounded-full border border-black/10" style="background:${this._esc(qr.dotColor)};"></span>
               <span class="w-2.5 h-2.5 rounded-full border border-black/10" style="background:${this._esc(qr.cornerSquareColor)};"></span>
               <span>${qr.dotType === 'dots' ? 'Chấm tròn' : 'Bo mềm'}</span>
@@ -235,6 +237,11 @@ const CompaniesUI = {
     const headerActions = document.getElementById('page-header-actions');
     if (headerActions && window.BookingUI && BookingUI.activeTab === 'companies') {
       headerActions.innerHTML = '';
+      const strip = document.getElementById('mobile-page-heading-strip');
+      if (strip) {
+        strip.classList.add('hidden');
+        strip.classList.remove('flex');
+      }
     }
 
     const dotTypes = window.QrStudioUI ? QrStudioUI.DOT_TYPES : [{ id: 'dots', label: 'Chấm tròn' }];
