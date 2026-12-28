@@ -1364,8 +1364,13 @@ const QrStudioUI = {
 
   _inlineSvgLogoInQr(svg, fallbackDataUrl = '') {
     if (!svg) return;
-    const imgEl = svg.querySelector('image');
-    if (!imgEl) return;
+    const imgEls = Array.from(svg.querySelectorAll('image'));
+    if (!imgEls.length) return;
+    imgEls.forEach((imgEl) => this._inlineSingleSvgImage(svg, imgEl, fallbackDataUrl));
+  },
+
+  _inlineSingleSvgImage(svg, imgEl, fallbackDataUrl = '') {
+    if (!svg || !imgEl || !imgEl.parentNode) return;
 
     const href = imgEl.getAttribute('href') || imgEl.getAttribute('xlink:href') || fallbackDataUrl || '';
     const rawSvgText = this._decodeSvgDataUrl(href);
@@ -1498,7 +1503,12 @@ const QrStudioUI = {
   _getCurrentSvgString() {
     const svg = document.querySelector('#qr-studio-canvas svg');
     if (!svg) return '';
-    const serialized = new XMLSerializer().serializeToString(svg);
+    // Clone & re-run vector inlining right at export time so async <image> draws can never leak into the file
+    const clone = svg.cloneNode(true);
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+    this._inlineSvgLogoInQr(clone);
+    const serialized = new XMLSerializer().serializeToString(clone);
     return serialized.startsWith('<?xml')
       ? serialized
       : `<?xml version="1.0" encoding="UTF-8"?>\n${serialized}`;
