@@ -1320,6 +1320,7 @@ const QrStudioUI = {
         if (comp.cornerStyle === 'squircle-square') {
           this._roundCornerDotsInSvg(svg);
         }
+        this._inlineSvgLogoInQr(svg, logoDataUrl);
       }
     } catch (err) {
       container.innerHTML = `<div class="text-xs text-rose-600 text-center p-4">${this._esc(err?.message || 'Không thể tạo QR Code')}</div>`;
@@ -1341,10 +1342,166 @@ const QrStudioUI = {
     });
   },
 
+  _decodeSvgDataUrl(dataUrl) {
+    if (!dataUrl || typeof dataUrl !== 'string') return '';
+    if (!/^data:image\/svg\+xml/i.test(dataUrl)) return '';
+    const commaIdx = dataUrl.indexOf(',');
+    if (commaIdx === -1) return '';
+    const meta = dataUrl.slice(0, commaIdx);
+    const body = dataUrl.slice(commaIdx + 1);
+    try {
+      if (/;base64/i.test(meta)) {
+        const binary = atob(body.replace(/\s+/g, ''));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return new TextDecoder('utf-8').decode(bytes);
+      }
+      return decodeURIComponent(body);
+    } catch (_) {
+      return '';
+    }
+  },
+
+  _inlineSvgLogoInQr(svg, fallbackDataUrl = '') {
+    if (!svg) return;
+    const imgEl = svg.querySelector('image');
+    if (!imgEl) return;
+
+    const href = imgEl.getAttribute('href') || imgEl.getAttribute('xlink:href') || fallbackDataUrl || '';
+    const rawSvgText = this._decodeSvgDataUrl(href);
+    if (!rawSvgText) return; // Keep raster PNG/JPG <image> as-is
+
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(rawSvgText, 'image/svg+xml');
+    if (doc.querySelector('parsererror')) return;
+    const logoRoot = doc.documentElement;
+    if (!logoRoot || logoRoot.tagName.toLowerCase() !== 'svg') return;
+
+    const targetX = parseFloat(imgEl.getAttribute('x') || '0');
+    const targetY = parseFloat(imgEl.getAttribute('y') || '0');
+    const targetW = parseFloat(imgEl.getAttribute('width') || '0');
+    const targetH = parseFloat(imgEl.getAttribute('height') || '0');
+    if (!(targetW > 0 && targetH > 0)) return;
+
+    // Parse logo viewBox or fallback to width/height
+    let vbX = 0, vbY = 0, vbW = 100, vbH = 100;
+    const vbAttr = logoRoot.getAttribute('viewBox');
+    if (vbAttr) {
+      const parts = vbAttr.trim().split(/[\s,]+/).map(Number);
+      if (parts.length === 4 && parts.every(n => Number.isFinite(n)) && parts[2] > 0 && parts[3] > 0) {
+        [vbX, vbY, vbW, vbH] = parts;
+      }
+    } else {
+      const lw = parseFloat(logoRoot.getAttribute('width') || '0');
+      const lh = parseFloat(logoRoot.getAttribute('height') || '0');
+      if (lw > 0 && lh > 0) {
+        vbW = lw;
+        vbH = lh;
+      }
+    }
+
+    // Scope IDs and CSS classes so Illustrator / CorelDRAW never hit collisions with QR <defs>
+    const idPrefix = 'qrlogo-';
+    const idMap = new Map();
+    logoRoot.querySelectorAll('[id]').forEach((el) => {
+      const oldId = el.getAttribute('id');
+      if (!oldId) return;
+      const newId = oldId.startsWith(idPrefix) ? oldId : `${idPrefix}${oldId}`;
+      idMap.set(oldId, newId);
+      el.setAttribute('id', newId);
+    });
+
+    if (idMap.size > 0) {
+      const replaceUrlRefs = (val) => String(val).replace(/url\(\s*(['"]?)#([^'")\s]+)\1\s*\)/g, (m, q, id) => {
+        return idMap.has(id) ? `url(#${idMap.get(id)})` : m;
+      });
+      logoRoot.querySelectorAll('*').forEach((el) => {
+        Array.from(el.attributes).forEach((attr) => {
+          let nextVal = attr.value;
+          if (/url\(#/i.test(nextVal)) nextVal = replaceUrlRefs(nextVal);
+          if ((attr.name === 'href' || attr.name === 'xlink:href') && nextVal.startsWith('#')) {
+            const refId = nextVal.slice(1);
+            if (idMap.has(refId)) nextVal = `#${idMap.get(refId)}`;
+          }
+          if (nextVal !== attr.value) el.setAttribute(attr.name, nextVal);
+        });
+      });
+      logoRoot.querySelectorAll('style').forEach((styleEl) => {
+        styleEl.textContent = replaceUrlRefs(styleEl.textContent || '');
+      });
+    }
+
+    // Scope CSS class selectors inside <style> tags (common in Illustrator-exported SVGs)
+    const classSet = new Set();
+    logoRoot.querySelectorAll('style').forEach((styleEl) => {
+      const css = styleEl.textContent || '';
+      styleEl.textContent = css.replace(/\.([a-zA-Z_-][\w-]*)/g, (_, cls) => {
+        classSet.add(cls);
+        return `.${idPrefix}${cls}`;
+      });
+    });
+    if (classSet.size > 0) {
+      logoRoot.querySelectorAll('[class]').forEach((el) => {
+        const next = (el.getAttribute('class') || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .map(c => classSet.has(c) ? `${idPrefix}${c}` : c)
+          .join(' ');
+        el.setAttribute('class', next);
+      });
+    }
+
+    // Remove non-vector metadata / scripts
+    logoRoot.querySelectorAll('script, title, desc, metadata').forEach(el => el.remove());
+
+    // Move logo <defs> (gradients, clipPaths, styles) into root QR <defs> for Illustrator compatibility
+    let rootDefs = svg.querySelector(':scope > defs');
+    if (!rootDefs) {
+      rootDefs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+      svg.insertBefore(rootDefs, svg.firstChild);
+    }
+    logoRoot.querySelectorAll(':scope > defs').forEach((defsNode) => {
+      Array.from(defsNode.childNodes).forEach((child) => {
+        rootDefs.appendChild(document.importNode(child, true));
+      });
+      defsNode.remove();
+    });
+    logoRoot.querySelectorAll(':scope > style').forEach((styleNode) => {
+      rootDefs.appendChild(document.importNode(styleNode, true));
+      styleNode.remove();
+    });
+
+    // Uniform contain transform (matches preserveAspectRatio="xMidYMid meet")
+    const scale = Math.min(targetW / vbW, targetH / vbH);
+    const drawW = vbW * scale;
+    const drawH = vbH * scale;
+    const tx = targetX + (targetW - drawW) / 2 - vbX * scale;
+    const ty = targetY + (targetH - drawH) / 2 - vbY * scale;
+
+    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    group.setAttribute('id', 'qr-center-logo');
+    group.setAttribute('transform', `translate(${tx.toFixed(3)} ${ty.toFixed(3)}) scale(${scale.toFixed(6)})`);
+
+    // Copy inherited presentation attributes (e.g., fill="none", stroke, etc.) if present on logo <svg>
+    ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'].forEach((attr) => {
+      const val = logoRoot.getAttribute(attr);
+      if (val !== null) group.setAttribute(attr, val);
+    });
+
+    Array.from(logoRoot.childNodes).forEach((child) => {
+      group.appendChild(document.importNode(child, true));
+    });
+
+    imgEl.parentNode.replaceChild(group, imgEl);
+  },
+
   _getCurrentSvgString() {
     const svg = document.querySelector('#qr-studio-canvas svg');
     if (!svg) return '';
-    return new XMLSerializer().serializeToString(svg);
+    const serialized = new XMLSerializer().serializeToString(svg);
+    return serialized.startsWith('<?xml')
+      ? serialized
+      : `<?xml version="1.0" encoding="UTF-8"?>\n${serialized}`;
   },
 
   downloadSvg() {
