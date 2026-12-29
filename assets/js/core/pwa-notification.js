@@ -4,15 +4,200 @@
 // ========================================================
 
 const PWANotificationManager = {
+  VAPID_PUBLIC_KEY: 'BBzRDGKC2mwRCLtiPZlbHPtCCumvtuet5Cn_3jc1fXAimuA1iEH5Qin9Smq3mudDEbszfKdGNtnF4V8IxVGda84',
   swRegistration: null,
   deferredInstallPrompt: null,
   audioCtx: null,
+  _pushSyncing: false,
 
   async init() {
-    this.registerServiceWorker();
+    await this.registerServiceWorker();
     this.initPwaInstallPrompt();
     this.initServiceWorkerMessageListener();
     this.checkAndRenderPermissionPrompt();
+    if ('Notification' in window && Notification.permission === 'granted') {
+      this.syncPushSubscription();
+    }
+  },
+
+  urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  },
+
+  _arrayBufferToBase64Url(buffer) {
+    if (!buffer) return '';
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  },
+
+  _detectDeviceLabel() {
+    const ua = navigator.userAgent || '';
+    if (/iPhone/i.test(ua)) return 'iPhone';
+    if (/iPad/i.test(ua)) return 'iPad';
+    if (/Android/i.test(ua)) return 'Android';
+    if (/Windows/i.test(ua)) return 'Windows PC';
+    if (/Macintosh|Mac OS/i.test(ua)) return 'Mac';
+    return 'Thiết bị khác';
+  },
+
+  async syncPushSubscription() {
+    if (this._pushSyncing) return { ok: false, reason: 'busy' };
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      this.renderProfilePushStatus();
+      return { ok: false, reason: 'unsupported' };
+    }
+    if (!('Notification' in window) || Notification.permission !== 'granted') {
+      this.renderProfilePushStatus();
+      return { ok: false, reason: 'permission_required' };
+    }
+
+    const client = window.SupabaseConfig?.getClient();
+    const user = window.BookingData?.currentUser;
+    if (!client || !user?.email) {
+      return { ok: false, reason: 'not_logged_in' };
+    }
+
+    this._pushSyncing = true;
+    try {
+      const reg = this.swRegistration || await navigator.serviceWorker.ready;
+      this.swRegistration = reg;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: this.urlBase64ToUint8Array(this.VAPID_PUBLIC_KEY)
+        });
+      }
+
+      const p256dh = this._arrayBufferToBase64Url(sub.getKey('p256dh'));
+      const auth = this._arrayBufferToBase64Url(sub.getKey('auth'));
+      if (!sub.endpoint || !p256dh || !auth) {
+        return { ok: false, reason: 'invalid_subscription' };
+      }
+
+      const payload = {
+        user_email: user.email.toLowerCase(),
+        tech_id: user.tech_id || null,
+        role: user.role || 'requester',
+        endpoint: sub.endpoint,
+        p256dh,
+        auth,
+        device_label: this._detectDeviceLabel(),
+        user_agent: (navigator.userAgent || '').slice(0, 250),
+        updated_at: new Date().toISOString()
+      };
+
+      const { error } = await client.from('push_subscriptions').upsert(payload, { onConflict: 'endpoint' });
+      if (error) {
+        console.warn('⚠️ Không thể lưu push subscription lên Supabase:', error.message);
+        this.renderProfilePushStatus();
+        return { ok: false, error: error.message };
+      }
+
+      console.log('🔔 Đã đồng bộ Web Push subscription cho thiết bị:', payload.device_label);
+      this.renderProfilePushStatus(true);
+      return { ok: true, endpoint: sub.endpoint };
+    } catch (err) {
+      console.warn('⚠️ Lỗi đăng ký Web Push:', err);
+      this.renderProfilePushStatus();
+      return { ok: false, error: err?.message || 'Lỗi không xác định' };
+    } finally {
+      this._pushSyncing = false;
+    }
+  },
+
+  async unsubscribePush() {
+    try {
+      if (!('serviceWorker' in navigator)) return;
+      const reg = this.swRegistration || await navigator.serviceWorker.getRegistration();
+      const sub = reg?.pushManager ? await reg.pushManager.getSubscription() : null;
+      if (!sub) return;
+      const client = window.SupabaseConfig?.getClient();
+      if (client) {
+        await client.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+      }
+      await sub.unsubscribe().catch(() => {});
+    } catch (_) {}
+  },
+
+  async renderProfilePushStatus(forceSubscribed = null) {
+    const statusEl = document.getElementById('pwa-push-status-text');
+    const enableBtn = document.getElementById('pwa-push-enable-btn');
+    const testBtn = document.getElementById('pwa-push-test-btn');
+    if (!statusEl) return;
+
+    const ua = navigator.userAgent || '';
+    const isIos = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+    const standalone = this.isStandalone();
+
+    if (!('Notification' in window) || !('PushManager' in window)) {
+      statusEl.textContent = isIos && !standalone
+        ? 'Trên iPhone/iPad: hãy mở bằng Safari → Chia sẻ → Thêm vào màn hình chính trước khi bật thông báo.'
+        : 'Trình duyệt hiện tại chưa hỗ trợ thông báo đẩy nền (Web Push).';
+      if (enableBtn) enableBtn.classList.add('hidden');
+      if (testBtn) testBtn.classList.add('hidden');
+      return;
+    }
+
+    if (Notification.permission === 'denied') {
+      statusEl.textContent = 'Thông báo đang bị chặn trên trình duyệt. Hãy mở Cài đặt trang web để cho phép lại.';
+      if (enableBtn) enableBtn.classList.add('hidden');
+      if (testBtn) testBtn.classList.add('hidden');
+      return;
+    }
+
+    if (Notification.permission === 'granted') {
+      let subscribed = forceSubscribed === true;
+      if (forceSubscribed === null) {
+        try {
+          const reg = this.swRegistration || await navigator.serviceWorker.getRegistration();
+          const sub = reg?.pushManager ? await reg.pushManager.getSubscription() : null;
+          subscribed = Boolean(sub);
+        } catch (_) {}
+      }
+      statusEl.textContent = subscribed
+        ? 'Đã bật thông báo nền trên thiết bị này. Sẽ nhận tin cả khi không mở app.'
+        : 'Đã cấp quyền, bấm "Đồng bộ" để kích hoạt nhận thông báo khi tắt app.';
+      if (enableBtn) {
+        enableBtn.classList.remove('hidden');
+        enableBtn.textContent = subscribed ? 'Đồng bộ lại' : 'Kích hoạt';
+      }
+      if (testBtn) testBtn.classList.toggle('hidden', !subscribed);
+      return;
+    }
+
+    statusEl.textContent = 'Bật để nhận thông báo ngoài màn hình khóa ngay cả khi không chạy app.';
+    if (enableBtn) {
+      enableBtn.classList.remove('hidden');
+      enableBtn.textContent = 'Bật thông báo';
+    }
+    if (testBtn) testBtn.classList.add('hidden');
+  },
+
+  async sendTestPush() {
+    const client = window.SupabaseConfig?.getClient();
+    if (!client) return;
+    if (window.Toast) Toast.show('Đang gửi thông báo đẩy thử...', 'info', 'Web Push');
+    try {
+      await this.syncPushSubscription();
+      const { data, error } = await client.functions.invoke('send-push', { body: { action: 'test' } });
+      if (error || !data?.ok) {
+        if (window.Toast) Toast.show(data?.error || error?.message || 'Không gửi được thông báo đẩy thử.', 'error', 'Lỗi Web Push');
+        return;
+      }
+      if (window.Toast) Toast.show(`Đã gửi tới ${data.sent}/${data.totalDevices} thiết bị đã đăng ký!`, 'success', 'Web Push');
+    } catch (err) {
+      if (window.Toast) Toast.show(err?.message || 'Không thể kết nối hàm send-push.', 'error', 'Lỗi Web Push');
+    }
   },
 
   // 1. Đăng ký Service Worker
@@ -355,8 +540,9 @@ const PWANotificationManager = {
 
       if (perm === 'granted') {
         this.playNotificationChime();
+        await this.syncPushSubscription();
         if (window.Toast) {
-          Toast.show('Đã bật thông báo task thành công! Bạn sẽ nhận được thông báo ngay khi có task mới.', 'success', 'Đã Bật Thông Báo');
+          Toast.show('Đã bật thông báo task thành công! Bạn sẽ nhận được thông báo ngay khi có task mới kể cả khi tắt app.', 'success', 'Đã Bật Thông Báo');
         }
         // Gửi thử một thông báo chào mừng
         this.showNotification({

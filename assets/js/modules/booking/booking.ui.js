@@ -3313,7 +3313,7 @@ const BookingUI = {
     } else {
       const isTech = BookingData.currentUser?.role === 'technician' || Boolean(BookingData.currentUser?.is_technician);
       const techSelfId = isTech ? (BookingData.currentUser?.tech_id || 'TECH-003') : '';
-      const isAutoApprove = BookingData.isSuperAdmin() || (BookingData.hasPermission('approve_booking') && BookingData.currentUser?.role === 'admin');
+      const isAutoApprove = BookingData.isSuperAdmin() || BookingData.currentUser?.role === 'admin' || BookingData.currentUser?.role === 'superadmin';
       if (modalTitle) modalTitle.textContent = isAutoApprove ? 'Tạo & duyệt task' : 'Tạo task mới';
       if (submitText) submitText.textContent = isAutoApprove ? 'Tạo & duyệt' : (isTech ? 'Tạo task' : 'Gửi yêu cầu');
       if (bookingIdInput) bookingIdInput.value = '';

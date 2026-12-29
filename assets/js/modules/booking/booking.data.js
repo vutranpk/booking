@@ -71,6 +71,15 @@ const BookingData = {
       .catch((error) => console.warn('Google Calendar sync warning:', error));
   },
 
+  triggerPushEvent(eventType, bookingId) {
+    if (!eventType || !bookingId) return;
+    const client = window.SupabaseConfig?.getClient();
+    if (!client) return;
+    client.functions.invoke('send-push', {
+      body: { action: 'event', event_type: eventType, booking_id: bookingId }
+    }).catch((err) => console.warn('Web Push warning:', err));
+  },
+
   // Original authenticated admin email while using the local role preview.
   originalAdminEmail: null,
 
@@ -1134,10 +1143,10 @@ const BookingData = {
       return { success: false, error: conflict.message };
     }
 
-    // Auto-approve for High-level Admin or users with approve_booking authority or if explicitly started
-    const isAutoApprove = this.isSuperAdmin() || this.currentUser?.role === 'admin' || this.hasPermission('approve_booking');
+    // Auto-approve ONLY for highest Admin (Super Admin / role 'admin')
+    const isAutoApprove = this.isSuperAdmin() || this.currentUser?.role === 'admin' || this.currentUser?.role === 'superadmin';
     const initialStatus = data.status || (isAutoApprove ? 'APPROVED' : 'PENDING');
-    const approverEmail = isAutoApprove ? (this.currentUser?.email || 'admin') : '';
+    const approverEmail = (isAutoApprove && initialStatus === 'APPROVED') ? (this.currentUser?.email || 'admin') : '';
 
     const newBooking = {
       booking_id: `BK-${Date.now().toString().slice(-6)}`,
@@ -1160,7 +1169,7 @@ const BookingData = {
     this.bookings.unshift(newBooking);
     this.save();
 
-    if (isAutoApprove) {
+    if (isAutoApprove && initialStatus === 'APPROVED') {
       // Direct notification: approved immediately without queue
       this.addNotification({
         type: 'shift_reminder',
@@ -1193,6 +1202,8 @@ const BookingData = {
           if (window.Toast) {
             Toast.show(`Lỗi đồng bộ máy chủ: ${error.message || 'Không thể ghi yêu cầu vào cơ sở dữ liệu'}`, 'error', 'Lỗi Cloud');
           }
+        } else {
+          this.triggerPushEvent('booking_created', newBooking.booking_id);
         }
       });
       if (window.SystemLoader) {
@@ -1261,7 +1272,10 @@ const BookingData = {
       };
       const updatePromise = client.from('bookings').update(dbPayload).eq('booking_id', booking_id).then(({ error }) => {
         if (error) console.warn('Supabase update booking error:', error);
-        else if (booking.status === 'APPROVED') this.syncGoogleCalendarBooking(booking_id);
+        else {
+          if (booking.status === 'APPROVED') this.syncGoogleCalendarBooking(booking_id);
+          this.triggerPushEvent('booking_updated', booking_id);
+        }
       });
       if (window.SystemLoader) {
         window.SystemLoader.track(updatePromise, 'Đang cập nhật nội dung task…', 'Đang đồng bộ dữ liệu lên máy chủ');
@@ -1527,7 +1541,11 @@ const BookingData = {
     const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
     if (client) {
       const approvePromise = client.from('bookings').update({ status: 'APPROVED', approver_email, reject_reason: '' }).eq('booking_id', booking_id).then(({ error }) => {
-        if (error) console.warn('Supabase approve warning:', error); else this.syncGoogleCalendarBooking(booking_id);
+        if (error) console.warn('Supabase approve warning:', error);
+        else {
+          this.syncGoogleCalendarBooking(booking_id);
+          this.triggerPushEvent('booking_approved', booking_id);
+        }
       });
       if (window.SystemLoader) {
         window.SystemLoader.track(approvePromise, 'Đang phê duyệt task…', 'Đang khóa khung giờ và đồng bộ lịch máy chủ');
@@ -1563,7 +1581,11 @@ const BookingData = {
     const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
     if (client) {
       const rejectPromise = client.from('bookings').update({ status: 'REJECTED', approver_email, reject_reason: reason.trim() }).eq('booking_id', booking_id).then(({ error }) => {
-        if (error) console.warn('Supabase reject warning:', error); else this.syncGoogleCalendarBooking(booking_id);
+        if (error) console.warn('Supabase reject warning:', error);
+        else {
+          this.syncGoogleCalendarBooking(booking_id);
+          this.triggerPushEvent('booking_rejected', booking_id);
+        }
       });
       if (window.SystemLoader) {
         window.SystemLoader.track(rejectPromise, 'Đang cập nhật từ chối…', 'Đang ghi trạng thái và giải phóng khung giờ trên máy chủ');
@@ -1669,7 +1691,11 @@ const BookingData = {
     const client = window.SupabaseConfig ? window.SupabaseConfig.getClient() : null;
     if (client) {
       const reschedulePromise = client.from('bookings').update({ booking_date: newStartDateStr, end_date: newEndDateStr }).eq('booking_id', booking_id).then(({ error }) => {
-        if (error) console.warn('Supabase reschedule warning:', error); else this.syncGoogleCalendarBooking(booking_id);
+        if (error) console.warn('Supabase reschedule warning:', error);
+        else {
+          this.syncGoogleCalendarBooking(booking_id);
+          this.triggerPushEvent('booking_rescheduled', booking_id);
+        }
       });
       if (window.SystemLoader) {
         window.SystemLoader.track(reschedulePromise, 'Đang cập nhật lịch trực…', 'Đang lưu thay đổi ngày trực lên máy chủ');
@@ -2427,6 +2453,9 @@ const BookingData = {
       localStorage.setItem('kcoffee_current_role', user.role);
       localStorage.setItem('kcoffee_current_email', user.email);
       localStorage.removeItem('k_workspace_logged_out');
+      if (window.PWANotificationManager && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        setTimeout(() => PWANotificationManager.syncPushSubscription(), 600);
+      }
     } catch (e) {
       console.warn('persistSession error:', e);
     }

@@ -1080,6 +1080,9 @@ if (typeof BookingUI !== 'undefined') {
     const oldPassGroup = document.getElementById('profile-old-pass-group');
     if (oldPassGroup) oldPassGroup.style.display = callerIsAdmin ? 'none' : 'block';
     this.togglePasswordAccordion(false);
+    if (window.PWANotificationManager && typeof PWANotificationManager.renderProfilePushStatus === 'function') {
+      PWANotificationManager.renderProfilePushStatus();
+    }
 
     // Open full-screen modal & lock background scroll
     document.body.classList.add('overflow-hidden');
