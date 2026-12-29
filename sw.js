@@ -1,7 +1,7 @@
 // K-Workspace Service Worker (PWA & Push Notifications)
 // Version: 20261127.02
 
-const CACHE_NAME = 'k-workspace-v6';
+const CACHE_NAME = 'k-workspace-v7';
 const CORE_SHELL_URLS = [
   './',
   './index.html',

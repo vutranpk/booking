@@ -750,6 +750,9 @@ const App = {
 
     this.togglePopoverEl(dropdown, shouldOpen);
     if (chevron) chevron.classList.toggle('rotate-180', shouldOpen);
+    if (shouldOpen && window.PWANotificationManager && typeof PWANotificationManager.renderProfilePushStatus === 'function') {
+      PWANotificationManager.renderProfilePushStatus();
+    }
   },
 
   initRoleDropdown() {

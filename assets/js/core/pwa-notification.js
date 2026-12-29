@@ -129,29 +129,92 @@ const PWANotificationManager = {
     } catch (_) {}
   },
 
+  async disablePush() {
+    await this.unsubscribePush();
+    if (window.Toast) {
+      Toast.show('Đã tắt thông báo đẩy nền trên thiết bị này.', 'info', 'Đã tắt thông báo');
+    }
+    this.renderProfilePushStatus(false);
+  },
+
+  openPushSettings() {
+    if (window.BookingUI && typeof BookingUI.openProfileModal === 'function') {
+      BookingUI.openProfileModal();
+      setTimeout(() => {
+        const panel = document.getElementById('pwa-push-settings-panel');
+        if (panel && panel.scrollIntoView) {
+          panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        this.renderProfilePushStatus();
+      }, 150);
+    } else {
+      this.requestPermission();
+    }
+  },
+
+  _setPushBadge(el, tone, label) {
+    if (!el) return;
+    const tones = {
+      on: ['bg-emerald-500', 'text-emerald-700'],
+      warn: ['bg-amber-500', 'text-amber-700'],
+      off: ['bg-slate-400', 'text-slate-500'],
+      blocked: ['bg-rose-500', 'text-rose-600']
+    };
+    const [dotCls, textCls] = tones[tone] || tones.off;
+    el.className = `inline-flex items-center gap-1.5 text-[10.5px] font-medium shrink-0 whitespace-nowrap ${textCls}`;
+    el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotCls}"></span><span>${label}</span>`;
+  },
+
   async renderProfilePushStatus(forceSubscribed = null) {
     const statusEl = document.getElementById('pwa-push-status-text');
+    const profileBadge = document.getElementById('pwa-push-status-badge');
+    const menuBadge = document.getElementById('top-menu-push-badge');
+    const menuIcon = document.getElementById('top-menu-push-icon');
     const enableBtn = document.getElementById('pwa-push-enable-btn');
     const testBtn = document.getElementById('pwa-push-test-btn');
-    if (!statusEl) return;
+    const disableBtn = document.getElementById('pwa-push-disable-btn');
 
     const ua = navigator.userAgent || '';
     const isIos = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
     const standalone = this.isStandalone();
 
+    const applyMenuIcon = (tone) => {
+      if (!menuIcon) return;
+      menuIcon.classList.remove('text-emerald-500', 'text-amber-500', 'text-rose-500', 'text-slate-400');
+      if (tone === 'on') menuIcon.classList.add('text-emerald-500');
+      else if (tone === 'warn') menuIcon.classList.add('text-amber-500');
+      else if (tone === 'blocked') menuIcon.classList.add('text-rose-500');
+      else menuIcon.classList.add('text-slate-400');
+    };
+
     if (!('Notification' in window) || !('PushManager' in window)) {
-      statusEl.textContent = isIos && !standalone
-        ? 'Trên iPhone/iPad: hãy mở bằng Safari → Chia sẻ → Thêm vào màn hình chính trước khi bật thông báo.'
-        : 'Trình duyệt hiện tại chưa hỗ trợ thông báo đẩy nền (Web Push).';
+      const needInstall = isIos && !standalone;
+      const badgeLabel = needInstall ? 'Cần cài app' : 'Không hỗ trợ';
+      const tone = needInstall ? 'warn' : 'off';
+      this._setPushBadge(profileBadge, tone, badgeLabel);
+      this._setPushBadge(menuBadge, tone, badgeLabel);
+      applyMenuIcon(tone);
+      if (statusEl) {
+        statusEl.textContent = needInstall
+          ? 'Trên iPhone/iPad: mở bằng Safari → Chia sẻ → Thêm vào màn hình chính trước khi bật thông báo.'
+          : 'Trình duyệt hiện tại chưa hỗ trợ thông báo đẩy nền (Web Push).';
+      }
       if (enableBtn) enableBtn.classList.add('hidden');
       if (testBtn) testBtn.classList.add('hidden');
+      if (disableBtn) disableBtn.classList.add('hidden');
       return;
     }
 
     if (Notification.permission === 'denied') {
-      statusEl.textContent = 'Thông báo đang bị chặn trên trình duyệt. Hãy mở Cài đặt trang web để cho phép lại.';
+      this._setPushBadge(profileBadge, 'blocked', 'Đã chặn');
+      this._setPushBadge(menuBadge, 'blocked', 'Đã chặn');
+      applyMenuIcon('blocked');
+      if (statusEl) {
+        statusEl.textContent = 'Thông báo đang bị chặn trên trình duyệt. Hãy mở Cài đặt trang web để cho phép lại.';
+      }
       if (enableBtn) enableBtn.classList.add('hidden');
       if (testBtn) testBtn.classList.add('hidden');
+      if (disableBtn) disableBtn.classList.add('hidden');
       return;
     }
 
@@ -164,23 +227,37 @@ const PWANotificationManager = {
           subscribed = Boolean(sub);
         } catch (_) {}
       }
-      statusEl.textContent = subscribed
-        ? 'Đã bật thông báo nền trên thiết bị này. Sẽ nhận tin cả khi không mở app.'
-        : 'Đã cấp quyền, bấm "Đồng bộ" để kích hoạt nhận thông báo khi tắt app.';
+      const tone = subscribed ? 'on' : 'warn';
+      const badgeLabel = subscribed ? 'Đang bật' : 'Chưa đồng bộ';
+      this._setPushBadge(profileBadge, tone, badgeLabel);
+      this._setPushBadge(menuBadge, tone, badgeLabel);
+      applyMenuIcon(tone);
+      if (statusEl) {
+        statusEl.textContent = subscribed
+          ? `Đang bật trên ${this._detectDeviceLabel()}. Sẽ nhận thông báo ngay cả khi không mở app.`
+          : 'Đã cấp quyền trên trình duyệt, bấm "Kích hoạt" để nhận thông báo khi tắt app.';
+      }
       if (enableBtn) {
         enableBtn.classList.remove('hidden');
         enableBtn.textContent = subscribed ? 'Đồng bộ lại' : 'Kích hoạt';
       }
       if (testBtn) testBtn.classList.toggle('hidden', !subscribed);
+      if (disableBtn) disableBtn.classList.toggle('hidden', !subscribed);
       return;
     }
 
-    statusEl.textContent = 'Bật để nhận thông báo ngoài màn hình khóa ngay cả khi không chạy app.';
+    this._setPushBadge(profileBadge, 'off', 'Chưa bật');
+    this._setPushBadge(menuBadge, 'off', 'Chưa bật');
+    applyMenuIcon('off');
+    if (statusEl) {
+      statusEl.textContent = 'Bật để nhận thông báo ngoài màn hình khóa ngay cả khi không chạy app.';
+    }
     if (enableBtn) {
       enableBtn.classList.remove('hidden');
       enableBtn.textContent = 'Bật thông báo';
     }
     if (testBtn) testBtn.classList.add('hidden');
+    if (disableBtn) disableBtn.classList.add('hidden');
   },
 
   async sendTestPush() {
