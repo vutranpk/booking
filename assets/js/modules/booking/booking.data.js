@@ -2462,6 +2462,11 @@ const BookingData = {
   },
 
   async logout() {
+    if (window.PWANotificationManager && typeof PWANotificationManager.unsubscribePush === 'function') {
+      try {
+        await PWANotificationManager.unsubscribePush();
+      } catch (_) {}
+    }
     this.currentUser = null;
     this.originalAdminEmail = null;
     try {

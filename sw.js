@@ -1,7 +1,7 @@
 // K-Workspace Service Worker (PWA & Push Notifications)
 // Version: 20261127.02
 
-const CACHE_NAME = 'k-workspace-v7';
+const CACHE_NAME = 'k-workspace-v8';
 const CORE_SHELL_URLS = [
   './',
   './index.html',
@@ -46,13 +46,13 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'Thông Báo Ca Trực K-Workspace';
   const options = {
     body: data.body || 'Bạn có thông tin cập nhật mới về lịch trực.',
-    icon: data.icon || 'images/symbol.png',
-    badge: data.badge || 'images/favicon.png',
+    icon: data.icon || '/images/icon-192.png',
+    badge: data.badge || '/images/favicon.png',
     tag: data.tag || 'kcoffee-shift-' + Date.now(),
     renotify: true,
     vibrate: [200, 100, 200],
     data: {
-      url: data.url || 'index.html',
+      url: data.url || './index.html',
       booking_id: data.booking_id || null,
       timestamp: Date.now()
     }

@@ -9,6 +9,8 @@ const PWANotificationManager = {
   deferredInstallPrompt: null,
   audioCtx: null,
   _pushSyncing: false,
+  _cloudSynced: null,
+  _lastSyncError: '',
 
   async init() {
     await this.registerServiceWorker();
@@ -99,16 +101,22 @@ const PWANotificationManager = {
       const { error } = await client.from('push_subscriptions').upsert(payload, { onConflict: 'endpoint' });
       if (error) {
         console.warn('⚠️ Không thể lưu push subscription lên Supabase:', error.message);
-        this.renderProfilePushStatus();
+        this._cloudSynced = false;
+        this._lastSyncError = error.message || 'Lỗi lưu thiết bị';
+        this.renderProfilePushStatus(false);
         return { ok: false, error: error.message };
       }
 
       console.log('🔔 Đã đồng bộ Web Push subscription cho thiết bị:', payload.device_label);
+      this._cloudSynced = true;
+      this._lastSyncError = '';
       this.renderProfilePushStatus(true);
       return { ok: true, endpoint: sub.endpoint };
     } catch (err) {
       console.warn('⚠️ Lỗi đăng ký Web Push:', err);
-      this.renderProfilePushStatus();
+      this._cloudSynced = false;
+      this._lastSyncError = err?.message || 'Lỗi đăng ký thiết bị';
+      this.renderProfilePushStatus(false);
       return { ok: false, error: err?.message || 'Lỗi không xác định' };
     } finally {
       this._pushSyncing = false;
@@ -126,6 +134,8 @@ const PWANotificationManager = {
         await client.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
       }
       await sub.unsubscribe().catch(() => {});
+      this._cloudSynced = false;
+      this._lastSyncError = '';
     } catch (_) {}
   },
 
@@ -219,27 +229,42 @@ const PWANotificationManager = {
     }
 
     if (Notification.permission === 'granted') {
-      let subscribed = forceSubscribed === true;
-      if (forceSubscribed === null) {
-        try {
-          const reg = this.swRegistration || await navigator.serviceWorker.getRegistration();
-          const sub = reg?.pushManager ? await reg.pushManager.getSubscription() : null;
-          subscribed = Boolean(sub);
-        } catch (_) {}
+      let localSub = null;
+      try {
+        const reg = this.swRegistration || await navigator.serviceWorker.getRegistration();
+        localSub = reg?.pushManager ? await reg.pushManager.getSubscription() : null;
+      } catch (_) {}
+
+      let subscribed = false;
+      if (forceSubscribed === true) {
+        subscribed = true;
+      } else if (forceSubscribed === false) {
+        subscribed = false;
+      } else if (localSub && this._cloudSynced === true) {
+        subscribed = true;
+      } else if (localSub && this._cloudSynced === null && !this._pushSyncing) {
+        // Verify & sync with cloud once so status badge is 100% honest
+        const syncRes = await this.syncPushSubscription();
+        if (syncRes && syncRes.reason !== 'busy') return;
+        subscribed = Boolean(this._cloudSynced);
       }
-      const tone = subscribed ? 'on' : 'warn';
-      const badgeLabel = subscribed ? 'Đang bật' : 'Chưa đồng bộ';
+
+      const hasError = Boolean(this._lastSyncError) && !subscribed;
+      const tone = subscribed ? 'on' : (hasError ? 'blocked' : 'warn');
+      const badgeLabel = subscribed ? 'Đang bật' : (hasError ? 'Lỗi đồng bộ' : 'Chưa đồng bộ');
       this._setPushBadge(profileBadge, tone, badgeLabel);
       this._setPushBadge(menuBadge, tone, badgeLabel);
       applyMenuIcon(tone);
       if (statusEl) {
         statusEl.textContent = subscribed
           ? `Đang bật trên ${this._detectDeviceLabel()}. Sẽ nhận thông báo ngay cả khi không mở app.`
-          : 'Đã cấp quyền trên trình duyệt, bấm "Kích hoạt" để nhận thông báo khi tắt app.';
+          : (hasError
+              ? `Không thể đồng bộ máy chủ (${this._lastSyncError}). Bấm "Thử lại" sau khi cấu hình xong.`
+              : 'Đã cấp quyền trên trình duyệt, bấm "Kích hoạt" để nhận thông báo khi tắt app.');
       }
       if (enableBtn) {
         enableBtn.classList.remove('hidden');
-        enableBtn.textContent = subscribed ? 'Đồng bộ lại' : 'Kích hoạt';
+        enableBtn.textContent = subscribed ? 'Đồng bộ lại' : (hasError ? 'Thử lại' : 'Kích hoạt');
       }
       if (testBtn) testBtn.classList.toggle('hidden', !subscribed);
       if (disableBtn) disableBtn.classList.toggle('hidden', !subscribed);
@@ -265,13 +290,18 @@ const PWANotificationManager = {
     if (!client) return;
     if (window.Toast) Toast.show('Đang gửi thông báo đẩy thử...', 'info', 'Web Push');
     try {
-      await this.syncPushSubscription();
-      const { data, error } = await client.functions.invoke('send-push', { body: { action: 'test' } });
-      if (error || !data?.ok) {
-        if (window.Toast) Toast.show(data?.error || error?.message || 'Không gửi được thông báo đẩy thử.', 'error', 'Lỗi Web Push');
+      const syncRes = await this.syncPushSubscription();
+      if (!syncRes?.ok) {
+        if (window.Toast) Toast.show(syncRes?.error || 'Chưa đồng bộ được thiết bị lên máy chủ.', 'error', 'Lỗi Web Push');
         return;
       }
-      if (window.Toast) Toast.show(`Đã gửi tới ${data.sent}/${data.totalDevices} thiết bị đã đăng ký!`, 'success', 'Web Push');
+      const { data, error } = await client.functions.invoke('send-push', { body: { action: 'test' } });
+      if (error || !data?.ok) {
+        const detail = data?.error || (Array.isArray(data?.errors) && data.errors[0]) || error?.message || 'Không gửi được thông báo đẩy thử.';
+        if (window.Toast) Toast.show(detail, 'error', 'Lỗi Web Push');
+        return;
+      }
+      if (window.Toast) Toast.show(`Đã gửi tới ${data.sent}/${data.totalDevices} thiết bị! Thông báo sẽ xuất hiện trên màn hình điện thoại ngay.`, 'success', 'Web Push');
     } catch (err) {
       if (window.Toast) Toast.show(err?.message || 'Không thể kết nối hàm send-push.', 'error', 'Lỗi Web Push');
     }

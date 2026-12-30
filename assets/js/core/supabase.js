@@ -30,6 +30,9 @@ const SupabaseConfig = {
           this.client.auth.onAuthStateChange((event, session) => {
             if (session?.access_token) {
               this.client.realtime.setAuth(session.access_token);
+              if (window.PWANotificationManager && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                setTimeout(() => PWANotificationManager.syncPushSubscription(), 700);
+              }
             }
           });
           this.client.auth.getSession().then(({ data: { session } = {} }) => {
